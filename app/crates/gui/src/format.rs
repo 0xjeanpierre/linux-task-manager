@@ -1,10 +1,27 @@
-//! Números no formato pt-BR (vírgula decimal), como o Gerenciador de Tarefas
-//! do Windows mostra.
+//! Números e datas no formato do idioma: pt-BR (vírgula decimal, 2.327,
+//! dd/mm/aaaa) ou en-US (ponto decimal, 2,327, mm/dd/yyyy).
 
 use std::time::Duration;
 
 pub fn decimal(v: f64, places: usize) -> String {
-    format!("{v:.places$}").replace('.', ",")
+    decimal_in(v, places, cp_core::i18n::is_en())
+}
+
+fn decimal_in(v: f64, places: usize, en: bool) -> String {
+    let s = format!("{v:.places$}");
+    if en { s } else { s.replace('.', ",") }
+}
+
+/// Formato de data do glib: dd/mm/aaaa (pt-BR) ou mm/dd/yyyy (en-US).
+pub fn date_pattern(with_time: bool, seconds: bool) -> &'static str {
+    match (cp_core::i18n::is_en(), with_time, seconds) {
+        (false, false, _) => "%d/%m/%Y",
+        (false, true, false) => "%d/%m/%Y %H:%M",
+        (false, true, true) => "%d/%m/%Y %H:%M:%S",
+        (true, false, _) => "%m/%d/%Y",
+        (true, true, false) => "%m/%d/%Y %H:%M",
+        (true, true, true) => "%m/%d/%Y %H:%M:%S",
+    }
 }
 
 /// "12,3%"; abaixo de 0,05 mostra "0%".
@@ -67,18 +84,22 @@ pub fn uptime(d: Duration) -> String {
 pub fn date(t: std::time::SystemTime, with_time: bool) -> String {
     let secs = t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     gtk::glib::DateTime::from_unix_local(secs)
-        .and_then(|d| d.format(if with_time { "%d/%m/%Y %H:%M" } else { "%d/%m/%Y" }))
+        .and_then(|d| d.format(date_pattern(with_time, false)))
         .map(|s| s.to_string())
         .unwrap_or_default()
 }
 
 /// Milhar com ponto: 2327 → "2.327".
 pub fn thousands(n: usize) -> String {
+    thousands_in(n, cp_core::i18n::is_en())
+}
+
+fn thousands_in(n: usize, en: bool) -> String {
     let s = n.to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push('.');
+            out.push(if en { ',' } else { '.' });
         }
         out.push(c);
     }
@@ -111,5 +132,11 @@ mod tests {
         assert_eq!(thousands(2327), "2.327");
         assert_eq!(thousands(1234567), "1.234.567");
         assert_eq!(thousands(12), "12");
+    }
+
+    #[test]
+    fn formatos_em_ingles() {
+        assert_eq!(decimal_in(12.345, 1, true), "12.3");
+        assert_eq!(thousands_in(1234567, true), "1,234,567");
     }
 }

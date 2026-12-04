@@ -1,6 +1,9 @@
 //! Simula (sem remover nada) a desinstalação de pacotes pelo PackageKit:
 //!   cargo run --example pk_simulate -- nemo
 #![allow(dead_code)]
+#[macro_use]
+extern crate cp_core;
+
 #[path = "../src/pkgkit.rs"]
 mod pkgkit;
 

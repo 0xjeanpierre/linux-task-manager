@@ -61,7 +61,7 @@ until_ '! xprop -id "$W" _NET_WM_STATE | grep -q _NET_WM_STATE_HIDDEN' && ok "mi
 
 # "Sair" no menu do ícone (id do item lido do próprio menu)
 menu=$(busctl --user call "$(item)" /MenuBar com.canonical.dbusmenu GetLayout iias -- 0 -1 0 2>/dev/null)
-quit_id=$(grep -oP '\(ia\{sv\}av\) \K\d+(?= [^(]*"label" s "Sair")' <<<"$menu" | head -1)
+quit_id=$(grep -oP '\(ia\{sv\}av\) \K\d+(?= [^(]*"label" s "(Sair|Quit)")' <<<"$menu" | head -1)
 if [ -n "$quit_id" ]; then
     busctl --user call "$(item)" /MenuBar com.canonical.dbusmenu Event isvu -- "$quit_id" clicked s "" 0 >/dev/null
     until_ '! kill -0 $PID 2>/dev/null' && ok "Sair encerra o app" || bad "Sair não encerrou"

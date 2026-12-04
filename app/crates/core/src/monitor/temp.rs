@@ -30,13 +30,13 @@ pub fn chip_title(name: &str) -> String {
     let t = match name {
         "coretemp" | "k10temp" | "zenpower" | "cpu_thermal" | "cpu-thermal" => "CPU",
         "nvme" => "SSD NVMe",
-        "drivetemp" => "Disco",
-        "acpitz" => "Placa (ACPI)",
+        "drivetemp" => t!("Disco", "Disk"),
+        "acpitz" => t!("Placa (ACPI)", "Board (ACPI)"),
         "amdgpu" | "radeon" | "nouveau" | "i915" | "xe" => "GPU",
         "thinkpad" | "dell_smm" | "asus" | "hp" => "Notebook",
         n if n.starts_with("iwlwifi") || n.starts_with("ath") || n.starts_with("mt7") => "Wi-Fi",
         n if n.starts_with("pch_") => "Chipset",
-        n if n.starts_with("nct") || n.starts_with("it87") => "Placa-mãe",
+        n if n.starts_with("nct") || n.starts_with("it87") => t!("Placa-mãe", "Motherboard"),
         n => return n.to_string(),
     };
     t.to_string()
@@ -95,7 +95,7 @@ pub fn read(host: &HostRoot) -> Vec<Chip> {
     let rank = |t: &str| match t.split(' ').next().unwrap_or(t) {
         "CPU" => 0,
         "GPU" => 1,
-        "SSD" | "Disco" => 2,
+        "SSD" | "Disco" | "Disk" => 2,
         _ => 3,
     };
     chips.sort_by_key(|c| rank(&c.title));

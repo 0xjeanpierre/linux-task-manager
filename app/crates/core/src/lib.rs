@@ -4,6 +4,8 @@
 //! Todo acesso a arquivo passa por [`HostRoot`], o que permite rodar os
 //! testes sobre uma árvore de diretórios falsa.
 
+#[macro_use]
+pub mod i18n;
 pub mod autostart;
 pub mod debcontrol;
 pub mod host;

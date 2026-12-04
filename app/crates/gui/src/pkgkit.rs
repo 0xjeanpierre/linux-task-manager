@@ -47,9 +47,9 @@ enum Event {
 fn friendly(details: &str) -> String {
     let d = details.to_lowercase();
     if d.contains("authenticat") || d.contains("authoriz") || d.contains("not-authorized") {
-        "autorização negada".into()
+        t!("autorização negada", "authorization denied").into()
     } else if d.contains("lock") {
-        "outro gerenciador de pacotes está em uso; tente de novo quando ele terminar".into()
+        t!("outro gerenciador de pacotes está em uso; tente de novo quando ele terminar", "another package manager is in use; try again when it finishes").into()
     } else {
         details.trim().to_string()
     }
@@ -60,7 +60,7 @@ async fn transaction(method: &str, params: glib::Variant, progress: impl Fn(u32)
     let reply = bus
         .call_future(Some(PK), PK_PATH, PK, "CreateTransaction", None, glib::VariantTy::new("(o)").ok(), gio::DBusCallFlags::NONE, -1)
         .await
-        .map_err(|e| format!("o PackageKit não respondeu: {e}"))?;
+        .map_err(|e| tf!("o PackageKit não respondeu: {e}", "PackageKit did not respond: {e}"))?;
     let path = reply.child_value(0).str().unwrap_or_default().to_string();
 
     let (tx, rx) = async_channel::unbounded::<Event>();
@@ -126,7 +126,7 @@ async fn transaction(method: &str, params: glib::Variant, progress: impl Fn(u32)
         (EXIT_SUCCESS, _) => Ok(packages),
         (EXIT_CANCELLED, None) => Err("cancelado".into()),
         (_, Some(d)) => Err(friendly(&d)),
-        _ => Err("a transação do PackageKit falhou".into()),
+        _ => Err(t!("a transação do PackageKit falhou", "the PackageKit transaction failed").into()),
     }
 }
 

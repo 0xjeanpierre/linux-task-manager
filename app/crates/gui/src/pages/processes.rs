@@ -139,30 +139,30 @@ fn name_column(weak: &Weak<Inner>) -> gtk::ColumnViewColumn {
             exp.set_list_row(None);
         }
     });
-    gtk::ColumnViewColumn::builder().title("Nome").factory(&factory).resizable(true).expand(true).build()
+    gtk::ColumnViewColumn::builder().title(t!("Nome", "Name")).factory(&factory).resizable(true).expand(true).build()
 }
 
 fn context_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let end = gio::Menu::new();
-    end.append(Some("Finalizar tarefa"), Some("proc.end"));
-    end.append(Some("Finalizar árvore de processos"), Some("proc.end-tree"));
-    end.append(Some("Forçar finalização"), Some("proc.kill"));
+    end.append(Some(t!("Finalizar tarefa", "End task")), Some("proc.end"));
+    end.append(Some(t!("Finalizar árvore de processos", "End process tree")), Some("proc.end-tree"));
+    end.append(Some(t!("Forçar finalização", "Force end")), Some("proc.kill"));
     menu.append_section(None, &end);
     let control = gio::Menu::new();
     let prio = gio::Menu::new();
-    for (label, nice) in [("Alta", -10), ("Acima do normal", -5), ("Normal", 0), ("Abaixo do normal", 5), ("Baixa", 19)] {
+    for (label, nice) in [(t!("Alta", "High"), -10), (t!("Acima do normal", "Above normal"), -5), ("Normal", 0), (t!("Abaixo do normal", "Below normal"), 5), (t!("Baixa", "Low"), 19)] {
         let item = gio::MenuItem::new(Some(label), None);
         item.set_action_and_target_value(Some("proc.priority"), Some(&nice.to_variant()));
         prio.append_item(&item);
     }
-    control.append_submenu(Some("Definir prioridade"), &prio);
-    control.append(Some("Pausar"), Some("proc.stop"));
-    control.append(Some("Retomar"), Some("proc.cont"));
+    control.append_submenu(Some(t!("Definir prioridade", "Set priority")), &prio);
+    control.append(Some(t!("Pausar", "Pause")), Some("proc.stop"));
+    control.append(Some(t!("Retomar", "Resume")), Some("proc.cont"));
     menu.append_section(None, &control);
     let info = gio::Menu::new();
-    info.append(Some("Abrir local do arquivo"), Some("proc.open-location"));
-    info.append(Some("Copiar linha de comando"), Some("proc.copy-cmdline"));
+    info.append(Some(t!("Abrir local do arquivo", "Open file location")), Some("proc.open-location"));
+    info.append(Some(t!("Copiar linha de comando", "Copy command line")), Some("proc.copy-cmdline"));
     menu.append_section(None, &info);
     menu
 }
@@ -212,19 +212,19 @@ impl Inner {
 
         // Colunas
         let specs: Vec<(&'static str, &'static str, gtk::ColumnViewColumn, gtk::Sorter, bool, i32)> = vec![
-            ("name", "Nome", name_column(weak), str_sorter("name"), true, -1),
+            ("name", t!("Nome", "Name"), name_column(weak), str_sorter("name"), true, -1),
             ("pid", "PID", text_column("PID", "pid-text", true, None, weak), num_sorter("pid"), true, 80),
             ("status", "Status", text_column("Status", "status", false, None, weak), str_sorter("status"), true, 120),
-            ("user", "Usuário", text_column("Usuário", "user", false, None, weak), str_sorter("user"), true, 100),
+            ("user", t!("Usuário", "User"), text_column(t!("Usuário", "User"), "user", false, None, weak), str_sorter("user"), true, 100),
             ("cpu", "CPU", text_column("CPU", "cpu-text", true, Some("cpu-heat"), weak), num_sorter("cpu"), true, 80),
-            ("mem", "Memória", text_column("Memória", "mem-text", true, Some("mem-heat"), weak), num_sorter("mem"), true, 105),
-            ("disk", "Disco", text_column("Disco", "disk-text", true, None, weak), num_sorter("disk"), true, 95),
+            ("mem", t!("Memória", "Memory"), text_column(t!("Memória", "Memory"), "mem-text", true, Some("mem-heat"), weak), num_sorter("mem"), true, 105),
+            ("disk", t!("Disco", "Disk"), text_column(t!("Disco", "Disk"), "disk-text", true, None, weak), num_sorter("disk"), true, 95),
             ("threads", "Threads", text_column("Threads", "threads-text", true, None, weak), num_sorter("threads"), false, 80),
-            ("nice", "Prioridade", text_column("Prioridade", "nice-text", false, None, weak), num_sorter("nice"), false, 160),
+            ("nice", t!("Prioridade", "Priority"), text_column(t!("Prioridade", "Priority"), "nice-text", false, None, weak), num_sorter("nice"), false, 160),
             (
                 "cmdline",
-                "Linha de comando",
-                text_column("Linha de comando", "cmdline", false, None, weak),
+                t!("Linha de comando", "Command line"),
+                text_column(t!("Linha de comando", "Command line"), "cmdline", false, None, weak),
                 str_sorter("cmdline"),
                 false,
                 320,
@@ -246,7 +246,7 @@ impl Inner {
 
         // Cabeçalho da página
         let search = gtk::SearchEntry::builder()
-            .placeholder_text("Pesquisar por nome, PID, usuário ou comando")
+            .placeholder_text(t!("Pesquisar por nome, PID, usuário ou comando", "Search by name, PID, user or command"))
             .width_chars(10)
             .max_width_chars(36)
             .build();
@@ -256,15 +256,15 @@ impl Inner {
             f.changed(gtk::FilterChange::Different);
         });
         let end_button = gtk::Button::builder()
-            .child(&adw::ButtonContent::builder().icon_name("process-stop-symbolic").label("Finalizar tarefa").build())
+            .child(&adw::ButtonContent::builder().icon_name("process-stop-symbolic").label(t!("Finalizar tarefa", "End task")).build())
             .action_name("proc.end")
-            .tooltip_text("Finalizar o processo selecionado (Delete)")
+            .tooltip_text(t!("Finalizar o processo selecionado (Delete)", "End the selected process (Delete)"))
             .build();
         let columns_button = columns::menu_button(ID, &menu_specs, &ctx.settings);
         let head = header::build(Some(search.upcast_ref()), &[], &[columns_button.upcast_ref(), end_button.upcast_ref()]);
 
         let scroller = gtk::ScrolledWindow::builder().child(&view).vexpand(true).build();
-        let nav = content_page(ID, "Processos", &head, &scroller);
+        let nav = content_page(ID, t!("Processos", "Processes"), &head, &scroller);
 
         // Atalhos: Delete finaliza, Ctrl+F busca
         let keys = gtk::ShortcutController::new();
@@ -324,7 +324,7 @@ impl Inner {
         add("copy-cmdline", |i| {
             if let Some(r) = i.selected() {
                 i.view.clipboard().set_text(&r.cmdline());
-                i.ctx.toast("Linha de comando copiada");
+                i.ctx.toast(t!("Linha de comando copiada", "Command line copied"));
             }
         });
         let prio = gio::SimpleAction::new_stateful("priority", Some(glib::VariantTy::INT32), &0.to_variant());
@@ -335,7 +335,7 @@ impl Inner {
             }
         });
         self.actions.add_action(&prio);
-        // "Forçar finalização" no aviso: alvo "pid:start,pid:start"
+        // t!("Forçar finalização", "Force end") no aviso: alvo "pid:start,pid:start"
         let force = gio::SimpleAction::new("force", Some(glib::VariantTy::STRING));
         let w = weak.clone();
         force.connect_activate(move |_, param| {
@@ -393,9 +393,9 @@ impl Inner {
         let total = snap.mem.total;
         let g = &snap.grouping;
         let labels = [
-            format!("Aplicativos ({})", g.apps.len()),
-            format!("Processos em segundo plano ({})", g.background.len()),
-            format!("Processos do sistema ({})", g.system.len()),
+            tf!("Aplicativos ({})", "Apps ({})", g.apps.len()),
+            tf!("Processos em segundo plano ({})", "Background processes ({})", g.background.len()),
+            tf!("Processos do sistema ({})", "System processes ({})", g.system.len()),
         ];
 
         let mut rows = self.rows.borrow_mut();
@@ -452,8 +452,8 @@ impl Inner {
         let mem_pct = if total == 0 { 0.0 } else { snap.mem.used() as f64 / total as f64 * 100.0 };
         let disk_pct = snap.disks.iter().map(|d| f64::from(d.active)).fold(0.0, f64::max);
         self.cols["cpu"].set_title(Some(&format!("{}\nCPU", format::percent(f64::from(snap.cpu.total)))));
-        self.cols["mem"].set_title(Some(&format!("{}\nMemória", format::percent(mem_pct))));
-        self.cols["disk"].set_title(Some(&format!("{}\nDisco", format::percent(disk_pct))));
+        self.cols["mem"].set_title(Some(&tf!("{}\nMemória", "{}\nMemory", format::percent(mem_pct))));
+        self.cols["disk"].set_title(Some(&tf!("{}\nDisco", "{}\nDisk", format::percent(disk_pct))));
 
         let sorted_by_dynamic = self
             .view
@@ -491,7 +491,7 @@ impl Inner {
         let procs: Vec<Process> =
             snap.as_ref().map(|s| s.processes.iter().filter(|p| pids.contains(&p.pid)).cloned().collect()).unwrap_or_default();
         if procs.iter().any(|p| p.pid <= 1 || p.kernel_thread) {
-            self.ctx.toast("Processo protegido: o PID 1 e as threads do kernel não podem ser finalizados.");
+            self.ctx.toast(t!("Processo protegido: o PID 1 e as threads do kernel não podem ser finalizados.", "Protected process: PID 1 and kernel threads cannot be ended."));
             return;
         }
         let critical: Vec<String> = procs.iter().filter(|p| is_critical(&p.name)).map(|p| p.name.to_string()).collect();
@@ -500,10 +500,10 @@ impl Inner {
         let pids: Vec<i32> = procs.iter().map(|p| p.pid).collect();
 
         let verb = match sig {
-            Signal::Term => "Finalizar",
-            Signal::Kill => "Forçar a finalização de",
-            Signal::Stop => "Pausar",
-            Signal::Cont => "Retomar",
+            Signal::Term => t!("Finalizar", "End"),
+            Signal::Kill => t!("Forçar a finalização de", "Force end"),
+            Signal::Stop => t!("Pausar", "Pause"),
+            Signal::Cont => t!("Retomar", "Resume"),
         };
         let needs_confirm = !critical.is_empty() || (foreign && sig != Signal::Cont) || tree || sig == Signal::Kill;
         if !needs_confirm {
@@ -512,22 +512,21 @@ impl Inner {
         }
         let mut body = String::new();
         if !critical.is_empty() {
-            body.push_str(&format!(
-                "Atenção: {} é essencial para a sessão ou para o sistema. Finalizar pode encerrar sua sessão, o som ou a rede.\n\n",
+            body.push_str(&tf!("Atenção: {} é essencial para a sessão ou para o sistema. Finalizar pode encerrar sua sessão, o som ou a rede.\n\n", "Warning: {} is essential for the session or the system. Ending it may close your session, sound or network.\n\n",
                 critical.join(", ")
             ));
         }
         if foreign {
-            body.push_str("O processo pertence a outro usuário: será pedida a senha de administrador.\n\n");
+            body.push_str(t!("O processo pertence a outro usuário: será pedida a senha de administrador.\n\n", "The process belongs to another user: the administrator password will be requested.\n\n"));
         }
         if tree || pids.len() > 1 {
-            body.push_str(&format!("{} processos serão afetados.", pids.len()));
+            body.push_str(&tf!("{} processos serão afetados.", "{} processes will be affected.", pids.len()));
         }
         if sig == Signal::Kill {
-            body.push_str("\nForçar a finalização não deixa o programa salvar o que estiver aberto.");
+            body.push_str(t!("\nForçar a finalização não deixa o programa salvar o que estiver aberto.", "\nForcing it to end doesn't let the program save what is open."));
         }
         let dialog = adw::AlertDialog::new(Some(&format!("{verb} “{name}”?")), Some(body.trim()));
-        dialog.add_responses(&[("cancel", "Cancelar"), ("ok", verb)]);
+        dialog.add_responses(&[("cancel", t!("Cancelar", "Cancel")), ("ok", verb)]);
         dialog.set_response_appearance("ok", adw::ResponseAppearance::Destructive);
         dialog.set_default_response(Some("cancel"));
         dialog.set_close_response("cancel");
@@ -554,7 +553,7 @@ impl Inner {
         glib::spawn_future_local(async move {
             for pid in &pids {
                 if let Err(e) = privileged::signal(*pid, sig).await {
-                    ctx.toast(&format!("Não foi possível: {e}"));
+                    ctx.toast(&tf!("Não foi possível: {e}", "Could not: {e}"));
                     return;
                 }
             }
@@ -567,8 +566,8 @@ impl Inner {
             let alive: Vec<String> = starts.iter().filter(|(p, s)| still_running(*p, *s)).map(|(p, s)| format!("{p}:{s}")).collect();
             if !alive.is_empty() {
                 let toast = adw::Toast::builder()
-                    .title("O processo ainda não foi encerrado")
-                    .button_label("Forçar finalização")
+                    .title(t!("O processo ainda não foi encerrado", "The process has not ended yet"))
+                    .button_label(t!("Forçar finalização", "Force end"))
                     .action_name("proc.force")
                     .action_target(&alive.join(",").to_variant())
                     .timeout(10)
@@ -585,7 +584,7 @@ impl Inner {
         glib::spawn_future_local(async move {
             for pid in pids {
                 if let Err(e) = privileged::renice(pid, nice).await {
-                    ctx.toast(&format!("Não foi possível mudar a prioridade: {e}"));
+                    ctx.toast(&tf!("Não foi possível mudar a prioridade: {e}", "Could not change the priority: {e}"));
                     return;
                 }
             }
@@ -601,7 +600,7 @@ impl Inner {
             None::<&gio::Cancellable>,
             move |r| {
                 if let Err(e) = r {
-                    ctx.toast(&format!("Não foi possível abrir a pasta: {e}"));
+                    ctx.toast(&tf!("Não foi possível abrir a pasta: {e}", "Could not open the folder: {e}"));
                 }
             },
         );
@@ -621,7 +620,7 @@ impl Page for ProcessesPage {
         ID
     }
     fn title(&self) -> &'static str {
-        "Processos"
+        t!("Processos", "Processes")
     }
     fn icon(&self) -> &'static str {
         "cp-processes-symbolic"

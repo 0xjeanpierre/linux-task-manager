@@ -53,6 +53,9 @@ Gráficos dos últimos 60 segundos para cada recurso. À esquerda, a lista com m
 ### Bandeja do sistema
 O ícone fica sempre na bandeja, com a miniatura ao vivo do último recurso que você abriu em Desempenho (sem nenhum, a temperatura; sem sensores, a CPU). Clique nele para mostrar a janela; o menu tem **Mostrar** e **Sair**. No menu ⋮, **Fechar para a bandeja** faz o X esconder a janela em vez de fechar o app. Minimizar (–) funciona normalmente, e **Ctrl+Q** sempre encerra.
 
+### Idioma
+Português (Brasil) ou inglês (EUA), no menu ⋮ → **Idioma**, ao lado do **Tema**: escolha um dos dois ou **Seguir o sistema** (o padrão, que usa o idioma da sessão). Números e datas seguem o idioma (12,5 / 12.5; dd/mm/aaaa / mm/dd/yyyy). A troca vale ao reiniciar o app, com um botão **Reiniciar agora**.
+
 ### Inicialização
 Programas que abrem com a sessão: ativar, desativar, restaurar o padrão e remover. Mostra o pacote de origem e se a entrada é do sistema ou sua.
 

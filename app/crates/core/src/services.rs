@@ -166,11 +166,11 @@ pub fn is_critical(unit: &str) -> bool {
 /// Estado de inicialização (UnitFileState) em português, como no Windows.
 pub fn startup_label(state: &str) -> &'static str {
     match state {
-        "enabled" | "enabled-runtime" => "Automática",
+        "enabled" | "enabled-runtime" => t!("Automática", "Automatic"),
         "disabled" => "Manual",
-        "static" | "indirect" | "generated" | "transient" | "alias" => "Por dependência",
-        "masked" | "masked-runtime" => "Bloqueado",
-        "linked" | "linked-runtime" => "Vinculado",
+        "static" | "indirect" | "generated" | "transient" | "alias" => t!("Por dependência", "By dependency"),
+        "masked" | "masked-runtime" => t!("Bloqueado", "Blocked"),
+        "linked" | "linked-runtime" => t!("Vinculado", "Linked"),
         _ => "—",
     }
 }
@@ -179,16 +179,16 @@ pub fn startup_label(state: &str) -> &'static str {
 pub fn state_label(active: &str, sub: &str) -> String {
     let base = match active {
         "active" => match sub {
-            "running" => "Em execução",
-            "exited" => "Concluído",
-            "waiting" => "Aguardando",
-            _ => "Ativo",
+            "running" => t!("Em execução", "Running"),
+            "exited" => t!("Concluído", "Finished"),
+            "waiting" => t!("Aguardando", "Waiting"),
+            _ => t!("Ativo", "Active"),
         },
-        "inactive" => "Parado",
-        "failed" => "Falhou",
-        "activating" => "Iniciando…",
-        "deactivating" => "Parando…",
-        "reloading" => "Recarregando…",
+        "inactive" => t!("Parado", "Stopped"),
+        "failed" => t!("Falhou", "Failed"),
+        "activating" => t!("Iniciando…", "Starting…"),
+        "deactivating" => t!("Parando…", "Stopping…"),
+        "reloading" => t!("Recarregando…", "Reloading…"),
         _ => "—",
     };
     base.to_string()

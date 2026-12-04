@@ -1,5 +1,5 @@
 //! Programas: tudo o que está instalado (APT, Flatpak, locais), com a
-//! coluna "Veio com o sistema", filtros e desinstalação protegida.
+//! coluna t!("Veio com o sistema", "Came with the system"), filtros e desinstalação protegida.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -192,45 +192,45 @@ impl Inner {
                 i.attach_context(cell, b.upcast_ref());
             }
         });
-        let name_col = gtk::ColumnViewColumn::builder().title("Nome").factory(&name_factory).expand(true).resizable(true).build();
+        let name_col = gtk::ColumnViewColumn::builder().title(t!("Nome", "Name")).factory(&name_factory).expand(true).resizable(true).build();
 
         // (id, rótulo no menu, coluna, ordenação, visível por padrão, largura fixa)
         type Spec = (&'static str, &'static str, gtk::ColumnViewColumn, Option<gtk::Sorter>, bool, i32);
         let specs: Vec<Spec> = vec![
-            ("select", "Seleção", check_col, None, true, 40),
-            ("name", "Nome", name_col, Some(sorter("name", false)), true, -1),
-            ("version", "Versão", Self::text_column(weak, "Versão", "version", false), Some(sorter("version", false)), true, 130),
-            ("source", "Origem", Self::text_column(weak, "Origem", "source", false), Some(sorter("source", false)), true, 80),
+            ("select", t!("Seleção", "Selection"), check_col, None, true, 40),
+            ("name", t!("Nome", "Name"), name_col, Some(sorter("name", false)), true, -1),
+            ("version", t!("Versão", "Version"), Self::text_column(weak, t!("Versão", "Version"), "version", false), Some(sorter("version", false)), true, 130),
+            ("source", t!("Origem", "Origin"), Self::text_column(weak, t!("Origem", "Origin"), "source", false), Some(sorter("source", false)), true, 80),
             (
                 "system",
-                "Veio com o sistema",
-                Self::text_column(weak, "Veio com o sistema", "system-text", false),
+                t!("Veio com o sistema", "Came with the system"),
+                Self::text_column(weak, t!("Veio com o sistema", "Came with the system"), "system-text", false),
                 Some(sorter("system-rank", true)),
                 true,
                 135,
             ),
-            ("category", "Categoria", Self::text_column(weak, "Categoria", "category", false), Some(sorter("category", false)), true, 120),
-            ("size", "Tamanho", Self::text_column(weak, "Tamanho", "size-text", true), Some(sorter("size", true)), true, 90),
+            ("category", t!("Categoria", "Category"), Self::text_column(weak, t!("Categoria", "Category"), "category", false), Some(sorter("category", false)), true, 120),
+            ("size", t!("Tamanho", "Size"), Self::text_column(weak, t!("Tamanho", "Size"), "size-text", true), Some(sorter("size", true)), true, 90),
             (
                 "installed",
-                "Instalado em",
-                Self::text_column(weak, "Instalado em", "installed-text", true),
+                t!("Instalado em", "Installed on"),
+                Self::text_column(weak, t!("Instalado em", "Installed on"), "installed-text", true),
                 Some(sorter("installed", true)),
                 true,
                 110,
             ),
-            ("package", "Pacote", Self::text_column(weak, "Pacote", "package", false), Some(sorter("package", false)), false, 180),
+            ("package", t!("Pacote", "Package"), Self::text_column(weak, t!("Pacote", "Package"), "package", false), Some(sorter("package", false)), false, 180),
             (
                 "publisher",
-                "Publicador",
-                Self::text_column(weak, "Publicador", "publisher", false),
+                t!("Publicador", "Publisher"),
+                Self::text_column(weak, t!("Publicador", "Publisher"), "publisher", false),
                 Some(sorter("publisher", false)),
                 false,
                 180,
             ),
-            ("arch", "Arquitetura", Self::text_column(weak, "Arquitetura", "arch", false), Some(sorter("arch", false)), false, 100),
-            ("scope", "Escopo", Self::text_column(weak, "Escopo", "scope-text", false), Some(sorter("scope-text", false)), false, 90),
-            ("description", "Descrição", Self::text_column(weak, "Descrição", "description", false), None, false, 320),
+            ("arch", t!("Arquitetura", "Architecture"), Self::text_column(weak, t!("Arquitetura", "Architecture"), "arch", false), Some(sorter("arch", false)), false, 100),
+            ("scope", t!("Escopo", "Scope"), Self::text_column(weak, t!("Escopo", "Scope"), "scope-text", false), Some(sorter("scope-text", false)), false, 90),
+            ("description", t!("Descrição", "Description"), Self::text_column(weak, t!("Descrição", "Description"), "description", false), None, false, 320),
         ];
         let mut menu_specs = Vec::new();
         let mut name_column = None;
@@ -261,9 +261,9 @@ impl Inner {
         let views = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         views.add_css_class("linked");
         let mut first: Option<gtk::ToggleButton> = None;
-        for (i, label) in ["Aplicativos", "Manuais", "Tudo"].iter().enumerate() {
+        for (i, label) in [t!("Aplicativos", "Apps"), t!("Manuais", "Manual"), t!("Tudo", "Everything")].iter().enumerate() {
             let tips =
-                ["Programas com atalho no menu", "Instalados por você (não como dependência)", "Todos os pacotes, bibliotecas e runtimes"];
+                [t!("Programas com atalho no menu", "Programs with a menu shortcut"), t!("Instalados por você (não como dependência)", "Installed by you (not as a dependency)"), t!("Todos os pacotes, bibliotecas e runtimes", "All packages, libraries and runtimes")];
             let b = gtk::ToggleButton::builder().label(*label).active(i == 0).tooltip_text(tips[i]).build();
             if let Some(f) = &first {
                 b.set_group(Some(f));
@@ -280,31 +280,31 @@ impl Inner {
             views.append(&b);
         }
         toolbar.append(&views);
-        let source = gtk::DropDown::from_strings(&["Todas", "APT", "Flatpak", "Local"]);
-        source.set_tooltip_text(Some("Origem"));
+        let source = gtk::DropDown::from_strings(&[t!("Todas", "All"), "APT", "Flatpak", "Local"]);
+        source.set_tooltip_text(Some(t!("Origem", "Origin")));
         let (fl, f) = (filters.clone(), filter.clone());
         source.connect_selected_notify(move |d| {
             fl.borrow_mut().source = d.selected();
             f.changed(gtk::FilterChange::Different);
         });
-        toolbar.append(&gtk::Label::new(Some("Origem:")));
+        toolbar.append(&gtk::Label::new(Some(t!("Origem:", "Origin:"))));
         toolbar.append(&source);
-        let origin = gtk::DropDown::from_strings(&["Todos", "Instalados depois", "Vieram com o sistema"]);
-        origin.set_tooltip_text(Some("Filtrar pelo que veio com o sistema"));
+        let origin = gtk::DropDown::from_strings(&[t!("Todos", "All"), t!("Instalados depois", "Installed later"), t!("Vieram com o sistema", "Came with the system")]);
+        origin.set_tooltip_text(Some(t!("Filtrar pelo que veio com o sistema", "Filter by what came with the system")));
         let (fl, f) = (filters.clone(), filter.clone());
         origin.connect_selected_notify(move |d| {
             fl.borrow_mut().origin = d.selected();
             f.changed(gtk::FilterChange::Different);
         });
-        toolbar.append(&gtk::Label::new(Some("Do sistema:")));
+        toolbar.append(&gtk::Label::new(Some(t!("Do sistema:", "From the system:"))));
         toolbar.append(&origin);
         toolbar.append(&gtk::Box::builder().hexpand(true).build());
         let summary = gtk::Label::builder().xalign(0.0).ellipsize(pango::EllipsizeMode::End).build();
         summary.add_css_class("dim-label");
-        let select_visible = gtk::Button::builder().icon_name("edit-select-all-symbolic").tooltip_text("Marcar todos os visíveis").build();
+        let select_visible = gtk::Button::builder().icon_name("edit-select-all-symbolic").tooltip_text(t!("Marcar todos os visíveis", "Check all visible")).build();
         select_visible.add_css_class("flat");
         select_visible.set_action_name(Some("prog.check-visible"));
-        let clear = gtk::Button::builder().icon_name("edit-clear-all-symbolic").tooltip_text("Desmarcar todos").build();
+        let clear = gtk::Button::builder().icon_name("edit-clear-all-symbolic").tooltip_text(t!("Desmarcar todos", "Uncheck all")).build();
         clear.add_css_class("flat");
         clear.set_action_name(Some("prog.uncheck-all"));
         toolbar.append(&select_visible);
@@ -312,7 +312,7 @@ impl Inner {
 
         // Cabeçalho
         let search = gtk::SearchEntry::builder()
-            .placeholder_text("Pesquisar por nome, pacote, descrição ou publicador")
+            .placeholder_text(t!("Pesquisar por nome, pacote, descrição ou publicador", "Search by name, package, description or publisher"))
             .width_chars(10)
             .max_width_chars(36)
             .build();
@@ -321,11 +321,11 @@ impl Inner {
             fl.borrow_mut().query = e.text().trim().to_lowercase();
             f.changed(gtk::FilterChange::Different);
         });
-        let uninstall_label = adw::ButtonContent::builder().icon_name("user-trash-symbolic").label("Desinstalar").build();
+        let uninstall_label = adw::ButtonContent::builder().icon_name("user-trash-symbolic").label(t!("Desinstalar", "Uninstall")).build();
         let uninstall = gtk::Button::builder().child(&uninstall_label).action_name("prog.uninstall").build();
         uninstall.add_css_class("destructive-action");
         let reload =
-            gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text("Recarregar a lista").action_name("prog.reload").build();
+            gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text(t!("Recarregar a lista", "Reload the list")).action_name("prog.reload").build();
         let cols = columns::menu_button(ID, &menu_specs, &ctx.settings);
         let head = header::build(Some(search.upcast_ref()), &[reload.upcast_ref()], &[cols.upcast_ref(), uninstall.upcast_ref()]);
 
@@ -338,22 +338,22 @@ impl Inner {
         footer.append(&summary);
         table.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         table.append(&footer);
-        let loading = adw::StatusPage::builder().title("Lendo programas instalados…").build();
+        let loading = adw::StatusPage::builder().title(t!("Lendo programas instalados…", "Reading installed programs…")).build();
         let spinner = gtk::Spinner::builder().spinning(true).width_request(32).height_request(32).build();
         loading.set_child(Some(&spinner));
-        let error = adw::StatusPage::builder().icon_name("dialog-error-symbolic").title("Não foi possível ler os programas").build();
+        let error = adw::StatusPage::builder().icon_name("dialog-error-symbolic").title(t!("Não foi possível ler os programas", "Could not read the programs")).build();
         let stack = gtk::Stack::new();
         stack.add_named(&loading, Some("loading"));
         stack.add_named(&table, Some("table"));
         stack.add_named(&error, Some("error"));
-        let nav = content_page(ID, "Programas", &head, &stack);
+        let nav = content_page(ID, t!("Programas", "Programs"), &head, &stack);
 
         let menu_model = gio::Menu::new();
-        menu_model.append(Some("Desinstalar…"), Some("prog.uninstall-one"));
+        menu_model.append(Some(t!("Desinstalar…", "Uninstall…")), Some("prog.uninstall-one"));
         let more = gio::Menu::new();
-        more.append(Some("Abrir local do arquivo"), Some("prog.open-location"));
-        more.append(Some("Página do projeto"), Some("prog.homepage"));
-        more.append(Some("Copiar nome do pacote"), Some("prog.copy-package"));
+        more.append(Some(t!("Abrir local do arquivo", "Open file location")), Some("prog.open-location"));
+        more.append(Some(t!("Página do projeto", "Project page")), Some("prog.homepage"));
+        more.append(Some(t!("Copiar nome do pacote", "Copy package name")), Some("prog.copy-package"));
         menu_model.append_section(None, &more);
         let menu = gtk::PopoverMenu::from_model(Some(&menu_model));
         menu.set_parent(&view);
@@ -421,7 +421,7 @@ impl Inner {
             let Some(item) = i.selected_item() else { return };
             let path = item.details.desktop_file.clone().filter(|_| item.source == Source::Local).or(item.location.clone());
             let Some(path) = path else {
-                i.ctx.toast("Sem local conhecido para este item");
+                i.ctx.toast(t!("Sem local conhecido para este item", "No known location for this item"));
                 return;
             };
             let ctx = i.ctx.clone();
@@ -430,7 +430,7 @@ impl Inner {
                 None::<&gio::Cancellable>,
                 move |r| {
                     if let Err(e) = r {
-                        ctx.toast(&format!("Não foi possível abrir: {e}"));
+                        ctx.toast(&tf!("Não foi possível abrir: {e}", "Could not open: {e}"));
                     }
                 },
             );
@@ -439,13 +439,13 @@ impl Inner {
             if let Some(url) = i.selected_item().and_then(|it| it.homepage.clone()) {
                 gtk::UriLauncher::new(&url).launch(Some(&i.ctx.window), None::<&gio::Cancellable>, |_| {});
             } else {
-                i.ctx.toast("Este item não informa a página do projeto");
+                i.ctx.toast(t!("Este item não informa a página do projeto", "This item has no project page"));
             }
         });
         add("copy-package", |i| {
             if let Some(item) = i.selected_item() {
                 i.view.clipboard().set_text(&item.package);
-                i.ctx.toast("Nome do pacote copiado");
+                i.ctx.toast(t!("Nome do pacote copiado", "Package name copied"));
             }
         });
         self.nav.insert_action_group("prog", Some(&self.actions));
@@ -474,18 +474,18 @@ impl Inner {
 
     fn update_button(&self) {
         let n = self.checked.borrow().len();
-        self.uninstall_label.set_label(&if n == 0 { "Desinstalar".to_string() } else { format!("Desinstalar ({n})") });
+        self.uninstall_label.set_label(&if n == 0 { t!("Desinstalar", "Uninstall").to_string() } else { tf!("Desinstalar ({n})", "Uninstall ({n})") });
         if let Some(a) = self.actions.lookup_action("uninstall").and_downcast::<gio::SimpleAction>() {
             a.set_enabled(n > 0);
         }
-        self.uninstall.set_tooltip_text(Some(if n == 0 { "Marque os itens a desinstalar" } else { "Desinstalar os itens marcados" }));
+        self.uninstall.set_tooltip_text(Some(if n == 0 { t!("Marque os itens a desinstalar", "Check the items to uninstall") } else { t!("Desinstalar os itens marcados", "Uninstall the checked items") }));
     }
 
     fn update_summary(&self) {
         let shown = self.filtered.n_items() as usize;
         let total = self.store.n_items() as usize;
         let totals = self.totals.borrow();
-        let mut text = format!("Mostrando {} de {}", format::thousands(shown), format::thousands(total));
+        let mut text = tf!("Mostrando {} de {}", "Showing {} of {}", format::thousands(shown), format::thousands(total));
         if !totals.is_empty() {
             text.push_str(" · ");
             text.push_str(&totals.replace('\n', " · "));
@@ -513,7 +513,7 @@ impl Inner {
             match result {
                 Ok(inv) => i.populate(inv),
                 Err(_) => {
-                    i.error.set_description(Some("A leitura do inventário terminou sem resultado."));
+                    i.error.set_description(Some(t!("A leitura do inventário terminou sem resultado.", "Reading the inventory finished with no result.")));
                     i.stack.set_visible_child_name("error");
                     i.state.set(0);
                 }
@@ -537,18 +537,17 @@ impl Inner {
                 }
             }
         }
-        let mut totals = format!(
-            "APT: {} pacotes ({} aplicativos)\nFlatpak: {}\nLocais: {}",
+        let mut totals = tf!("APT: {} pacotes ({} aplicativos)\nFlatpak: {}\nLocais: {}", "APT: {} packages ({} apps)\nFlatpak: {}\nLocal: {}",
             format::thousands(inv.apt.total),
             inv.apt.apps,
             inv.flatpak.total,
             inv.local.total
         );
         if let Some(added) = added {
-            totals.push_str(&format!("\nInstalados depois do sistema: {}", format::thousands(added)));
+            totals.push_str(&tf!("\nInstalados depois do sistema: {}", "\nInstalled after the system: {}", format::thousands(added)));
         }
         if let Some(t) = inv.baseline.installed_at {
-            totals.push_str(&format!("\nSistema instalado em {}", format::date(t, false)));
+            totals.push_str(&tf!("\nSistema instalado em {}", "\nSystem installed on {}", format::date(t, false)));
         }
         self.totals.replace(totals);
         self.items.replace(Rc::new(items));
@@ -608,7 +607,7 @@ impl Page for ProgramsPage {
         ID
     }
     fn title(&self) -> &'static str {
-        "Programas"
+        t!("Programas", "Programs")
     }
     fn icon(&self) -> &'static str {
         "cp-programs-symbolic"

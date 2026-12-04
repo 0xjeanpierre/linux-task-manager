@@ -45,14 +45,14 @@ fn direct_signal(pid: i32, sig: Signal) -> Result<bool, String> {
     }
     match last_errno() {
         libc::EPERM => Ok(false),
-        libc::ESRCH => Err("o processo já foi encerrado".into()),
+        libc::ESRCH => Err(t!("o processo já foi encerrado", "the process has already ended").into()),
         e => Err(std::io::Error::from_raw_os_error(e).to_string()),
     }
 }
 
 fn direct_renice(pid: i32, nice: i32) -> Result<bool, String> {
     let tids: Vec<u32> = std::fs::read_dir(format!("/proc/{pid}/task"))
-        .map_err(|_| "o processo já foi encerrado".to_string())?
+        .map_err(|_| t!("o processo já foi encerrado", "the process has already ended").to_string())?
         .filter_map(|e| e.ok()?.file_name().to_str()?.parse().ok())
         .collect();
     for tid in tids {
@@ -69,7 +69,7 @@ fn direct_renice(pid: i32, nice: i32) -> Result<bool, String> {
 
 async fn helper(args: &[&str]) -> Result<(), String> {
     if !std::path::Path::new(HELPER).exists() {
-        return Err("a ação precisa de administrador e o helper não está instalado (instale o pacote .deb)".into());
+        return Err(t!("a ação precisa de administrador e o helper não está instalado (instale o pacote .deb)", "this action needs administrator rights and the helper is not installed (install the .deb package)").into());
     }
     let mut argv: Vec<&std::ffi::OsStr> = vec!["pkexec".as_ref(), HELPER.as_ref()];
     argv.extend(args.iter().map(|a| std::ffi::OsStr::new(*a)));
@@ -78,7 +78,7 @@ async fn helper(args: &[&str]) -> Result<(), String> {
     match proc.exit_status() {
         0 => Ok(()),
         // 126: autenticação cancelada/negada no diálogo do polkit
-        126 | 127 => Err("autorização negada".into()),
+        126 | 127 => Err(t!("autorização negada", "authorization denied").into()),
         _ => Err(err.map(|e| e.trim().trim_start_matches("linux-task-manager-helper: ").to_string()).unwrap_or_default()),
     }
 }

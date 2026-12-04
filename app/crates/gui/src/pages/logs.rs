@@ -8,6 +8,7 @@ use adw::prelude::*;
 use gtk::{gio, glib, pango};
 
 use super::{Ctx, Page, content_page};
+use crate::format;
 use crate::journal::{self, Entry, Query, Source};
 use crate::widgets::header;
 
@@ -15,7 +16,9 @@ const ID: &str = "logs";
 /// Espera depois de digitar antes de buscar (ms).
 const DEBOUNCE_MS: u64 = 400;
 /// Níveis do filtro: (rótulo, prioridade máxima).
-const LEVELS: [(&str, u8); 4] = [("Todos os níveis", 7), ("Info e acima", 6), ("Avisos e erros", 4), ("Só erros", 3)];
+fn levels() -> [(&'static str, u8); 4] {
+    [(t!("Todos os níveis", "All levels"), 7), (t!("Info e acima", "Info and above"), 6), (t!("Avisos e erros", "Warnings and errors"), 4), (t!("Só erros", "Errors only"), 3)]
+}
 
 pub struct LogsPage {
     inner: Rc<Inner>,
@@ -36,7 +39,7 @@ struct Inner {
     generation: Cell<u64>,
     pending: RefCell<Option<glib::SourceId>>,
     loaded: Cell<bool>,
-    /// Instante do clique em "Limpar" (µs desde 1970).
+    /// Instante do clique em t!("Limpar", "Clear") (µs desde 1970).
     since: Cell<Option<i64>>,
     show_all: gtk::Button,
 }
@@ -48,7 +51,7 @@ fn entry_of(obj: &glib::Object) -> Option<std::cell::Ref<'_, Entry>> {
 fn time_text(us: i64) -> String {
     glib::DateTime::from_unix_local(us / 1_000_000)
         .ok()
-        .and_then(|d| d.format("%d/%m/%Y %H:%M:%S").ok())
+        .and_then(|d| d.format(format::date_pattern(true, true)).ok())
         .map(|s| s.to_string())
         .unwrap_or_default()
 }
@@ -93,20 +96,20 @@ impl LogsPage {
         let view = gtk::ColumnView::builder().model(&selection).show_row_separators(false).reorderable(false).build();
         view.add_css_class("data-table");
         let time =
-            column("Data e hora", |e| if e.time_text.is_empty() { time_text(e.time_us) } else { e.time_text.clone() }, |_| None, false);
+            column(t!("Data e hora", "Date and time"), |e| if e.time_text.is_empty() { time_text(e.time_us) } else { e.time_text.clone() }, |_| None, false);
         time.set_fixed_width(190);
-        let level = column("Nível", |e| journal::priority_name(e.priority).into(), level_class, false);
+        let level = column(t!("Nível", "Level"), |e| journal::priority_name(e.priority).into(), level_class, false);
         level.set_fixed_width(90);
-        let source = column("Origem", |e| e.source.clone(), |_| None, true);
+        let source = column(t!("Origem", "Source"), |e| e.source.clone(), |_| None, true);
         source.set_fixed_width(160);
-        let message = column("Mensagem", |e| e.message.clone(), level_class, true);
+        let message = column(t!("Mensagem", "Message"), |e| e.message.clone(), level_class, true);
         message.set_expand(true);
         for c in [&time, &level, &source, &message] {
             view.append_column(c);
         }
         let scroll = gtk::ScrolledWindow::builder().child(&view).vexpand(true).build();
 
-        let empty = adw::StatusPage::builder().icon_name("cp-logs-symbolic").title("Nenhum registro").build();
+        let empty = adw::StatusPage::builder().icon_name("cp-logs-symbolic").title(t!("Nenhum registro", "No entries")).build();
         let stack = gtk::Stack::new();
         stack.add_named(&scroll, Some("list"));
         stack.add_named(&empty, Some("empty"));
@@ -133,32 +136,32 @@ impl LogsPage {
         body.append(&status);
 
         let search = gtk::SearchEntry::builder()
-            .placeholder_text("Buscar nos logs (programa, unidade ou mensagem)")
+            .placeholder_text(t!("Buscar nos logs (programa, unidade ou mensagem)", "Search logs (program, unit or message)"))
             .hexpand(true)
             .max_width_chars(48)
             .build();
         let limit = gtk::SpinButton::with_range(10.0, 100_000.0, 100.0);
         limit.set_value(500.0);
-        limit.set_tooltip_text(Some("Quantos registros mais recentes mostrar"));
+        limit.set_tooltip_text(Some(t!("Quantos registros mais recentes mostrar", "How many recent entries to show")));
         let limit_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        limit_box.append(&gtk::Label::new(Some("Últimos")));
+        limit_box.append(&gtk::Label::new(Some(t!("Últimos", "Last"))));
         limit_box.append(&limit);
-        let level_dd = gtk::DropDown::from_strings(&LEVELS.map(|l| l.0));
-        level_dd.set_tooltip_text(Some("Nível mínimo de gravidade"));
-        let refresh = gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text("Atualizar").build();
+        let level_dd = gtk::DropDown::from_strings(&levels().map(|l| l.0));
+        level_dd.set_tooltip_text(Some(t!("Nível mínimo de gravidade", "Minimum severity level")));
+        let refresh = gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text(t!("Atualizar", "Refresh")).build();
         let source_dd = gtk::DropDown::from_strings(&Source::ALL.map(|s| s.label()));
-        source_dd.set_tooltip_text(Some("De onde ler os registros"));
-        filters.append(&gtk::Label::new(Some("Fonte:")));
+        source_dd.set_tooltip_text(Some(t!("De onde ler os registros", "Where to read entries from")));
+        filters.append(&gtk::Label::new(Some(t!("Fonte:", "Source:"))));
         filters.append(&source_dd);
         filters.append(&gtk::Separator::new(gtk::Orientation::Vertical));
         filters.append(&limit_box);
         let spacer = gtk::Box::builder().hexpand(true).build();
         filters.append(&spacer);
-        filters.append(&gtk::Label::new(Some("Nível:")));
+        filters.append(&gtk::Label::new(Some(t!("Nível:", "Level:"))));
         filters.append(&level_dd);
         let clear =
-            gtk::Button::builder().label("Limpar").tooltip_text("Mostrar só os registros a partir de agora (não apaga nada)").build();
-        let show_all = gtk::Button::builder().label("Mostrar tudo").tooltip_text("Desfazer o Limpar").visible(false).build();
+            gtk::Button::builder().label(t!("Limpar", "Clear")).tooltip_text(t!("Mostrar só os registros a partir de agora (não apaga nada)", "Show only entries from now on (deletes nothing)")).build();
+        let show_all = gtk::Button::builder().label(t!("Mostrar tudo", "Show all")).tooltip_text(t!("Desfazer o Limpar", "Undo Clear")).visible(false).build();
         show_all.add_css_class("flat");
         let head = header::build(Some(search.upcast_ref()), &[refresh.upcast_ref(), clear.upcast_ref(), show_all.upcast_ref()], &[]);
         let nav = content_page(ID, "Logs", &head, &body);
@@ -246,7 +249,7 @@ impl Inner {
         Query {
             source: Source::ALL.get(self.source.selected() as usize).copied().unwrap_or_default(),
             limit: self.limit.value() as u32,
-            max_priority: LEVELS.get(self.level.selected() as usize).map(|l| l.1).unwrap_or(7),
+            max_priority: levels().get(self.level.selected() as usize).map(|l| l.1).unwrap_or(7),
             search: self.search.text().to_string(),
             since_us: self.since.get(),
         }
@@ -275,11 +278,11 @@ impl Inner {
         if self.store.n_items() == 0 {
             self.stack.set_visible_child_name("loading");
         }
-        self.status.set_label("Carregando…");
+        self.status.set_label(t!("Carregando…", "Loading…"));
         let w = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let qq = q.clone();
-            let result = gio::spawn_blocking(move || journal::read(&qq)).await.unwrap_or_else(|_| Err("falha ao ler".into()));
+            let result = gio::spawn_blocking(move || journal::read(&qq)).await.unwrap_or_else(|_| Err(t!("falha ao ler", "failed to read").into()));
             let Some(i) = w.upgrade() else { return };
             if i.generation.get() != generation {
                 return; // chegou uma leitura mais nova
@@ -296,34 +299,33 @@ impl Inner {
                 self.store.splice(0, self.store.n_items(), &items);
                 let search = q.search.trim();
                 if n == 0 && q.since_us.is_some() && search.is_empty() {
-                    self.empty.set_title("Limpo");
-                    self.empty.set_description(Some("Nenhum registro novo desde o Limpar. Use Atualizar para ver os que chegarem."));
+                    self.empty.set_title(t!("Limpo", "Cleared"));
+                    self.empty.set_description(Some(t!("Nenhum registro novo desde o Limpar. Use Atualizar para ver os que chegarem.", "No new entries since Clear. Use Refresh to see new ones.")));
                     self.stack.set_visible_child_name("empty");
                 } else if n == 0 {
-                    self.empty.set_title("Nenhum registro");
+                    self.empty.set_title(t!("Nenhum registro", "No entries"));
                     self.empty.set_description(Some(&if search.is_empty() {
-                        format!(
-                            "{} não retornou registros. Para ver os do sistema, o usuário precisa estar no grupo \"adm\" ou \"systemd-journal\".",
+                        tf!("{} não retornou registros. Para ver os do sistema, o usuário precisa estar no grupo \"adm\" ou \"systemd-journal\".", "{} returned no entries. To see system entries, the user must be in the \"adm\" or \"systemd-journal\" group.",
                             q.source.label()
                         )
                     } else {
-                        format!("Nada encontrado para \"{search}\".")
+                        tf!("Nada encontrado para \"{search}\".", "Nothing found for \"{search}\".")
                     }));
                     self.stack.set_visible_child_name("empty");
                 } else {
                     self.stack.set_visible_child_name("list");
                 }
-                let what = if search.is_empty() { String::new() } else { format!(" contendo \"{search}\"") };
-                let since = q.since_us.map(|us| format!(", desde {} (Limpar)", time_text(us))).unwrap_or_default();
-                self.status.set_label(&format!("{n} registros mais recentes{what}{since} (pedidos: {})", q.limit));
+                let what = if search.is_empty() { String::new() } else { tf!(" contendo \"{search}\"", " containing \"{search}\"") };
+                let since = q.since_us.map(|us| tf!(", desde {} (Limpar)", ", since {} (Clear)", time_text(us))).unwrap_or_default();
+                self.status.set_label(&tf!("{n} registros mais recentes{what}{since} (pedidos: {})", "{n} most recent entries{what}{since} (requested: {})", q.limit));
             }
             Err(e) => {
                 self.store.remove_all();
-                self.empty.set_title("Não foi possível ler os logs");
+                self.empty.set_title(t!("Não foi possível ler os logs", "Could not read the logs"));
                 self.empty.set_description(Some(&e));
                 self.stack.set_visible_child_name("empty");
                 self.status.set_label("");
-                self.ctx.toast("Falha ao ler o journal");
+                self.ctx.toast(t!("Falha ao ler o journal", "Failed to read the journal"));
             }
         }
     }

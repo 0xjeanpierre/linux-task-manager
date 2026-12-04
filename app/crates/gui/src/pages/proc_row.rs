@@ -306,12 +306,12 @@ impl ProcRow {
 /// Nome das prioridades como no Windows.
 pub fn nice_label(nice: i32) -> String {
     let name = match nice {
-        n if n <= -15 => "Muito alta",
-        n if n <= -10 => "Alta",
-        n if n < 0 => "Acima do normal",
-        0 => "Normal",
-        n if n < 10 => "Abaixo do normal",
-        _ => "Baixa",
+        n if n <= -15 => t!("Muito alta", "Very high"),
+        n if n <= -10 => t!("Alta", "High"),
+        n if n < 0 => t!("Acima do normal", "Above normal"),
+        0 => t!("Normal", "Normal"),
+        n if n < 10 => t!("Abaixo do normal", "Below normal"),
+        _ => t!("Baixa", "Low"),
     };
     format!("{name} ({nice})")
 }

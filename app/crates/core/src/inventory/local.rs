@@ -119,7 +119,7 @@ pub fn load(host: &HostRoot, opts: &Options, ownership: &Ownership) -> Loaded {
                 details: Details {
                     desktop_file: Some(file),
                     executable: program.clone(),
-                    format: Some(if is_appimage { "AppImage" } else { "Executável" }.to_string()),
+                    format: Some(if is_appimage { "AppImage" } else { t!("Executável", "Executable") }.to_string()),
                     ..Default::default()
                 },
             }

@@ -102,38 +102,38 @@ impl Inner {
 
         let menu_model = gio::Menu::new();
         let main = gio::Menu::new();
-        main.append(Some("Ativar"), Some("auto.enable"));
-        main.append(Some("Desativar"), Some("auto.disable"));
+        main.append(Some(t!("Ativar", "Enable")), Some("auto.enable"));
+        main.append(Some(t!("Desativar", "Disable")), Some("auto.disable"));
         menu_model.append_section(None, &main);
         let fix = gio::Menu::new();
-        fix.append(Some("Restaurar o padrão do sistema"), Some("auto.restore"));
-        fix.append(Some("Remover da inicialização…"), Some("auto.remove"));
+        fix.append(Some(t!("Restaurar o padrão do sistema", "Restore system default")), Some("auto.restore"));
+        fix.append(Some(t!("Remover da inicialização…", "Remove from startup…")), Some("auto.remove"));
         menu_model.append_section(None, &fix);
         let more = gio::Menu::new();
-        more.append(Some("Abrir local do arquivo"), Some("auto.open-file"));
-        more.append(Some("Copiar comando"), Some("auto.copy-command"));
+        more.append(Some(t!("Abrir local do arquivo", "Open file location")), Some("auto.open-file"));
+        more.append(Some(t!("Copiar comando", "Copy command")), Some("auto.copy-command"));
         menu_model.append_section(None, &more);
         let on_ctx = table::context_menu(&view, &selection, &menu_model);
 
         let col = |title: &str, p: &'static str, tip: bool| table::text_column::<AutoRow>(title, p, false, tip, &on_ctx);
-        let name = table::icon_column::<AutoRow>("Nome", "icon", "name", "tooltip", &on_ctx);
+        let name = table::icon_column::<AutoRow>(t!("Nome", "Name"), "icon", "name", "tooltip", &on_ctx);
         name.set_expand(false);
         name.set_fixed_width(300);
         let status = Self::status_column(&on_ctx);
-        let package = col("Pacote", "package", true);
+        let package = col(t!("Pacote", "Package"), "package", true);
         package.set_fixed_width(200);
-        let command = col("Comando", "command", true);
+        let command = col(t!("Comando", "Command"), "command", true);
         command.set_expand(true);
-        let origin = col("Origem", "origin", false);
+        let origin = col(t!("Origem", "Origin"), "origin", false);
         origin.set_fixed_width(150);
-        let path = col("Arquivo", "path", true);
+        let path = col(t!("Arquivo", "File"), "path", true);
         let specs = [
-            ("name", "Nome", &name, true, table::sorter::<AutoRow>("name", false)),
+            ("name", t!("Nome", "Name"), &name, true, table::sorter::<AutoRow>("name", false)),
             ("status", "Status", &status, true, table::sorter::<AutoRow>("status-rank", true)),
-            ("package", "Pacote", &package, true, table::sorter::<AutoRow>("package", false)),
-            ("command", "Comando", &command, true, table::sorter::<AutoRow>("command", false)),
-            ("origin", "Origem", &origin, true, table::sorter::<AutoRow>("origin", false)),
-            ("path", "Arquivo", &path, false, table::sorter::<AutoRow>("path", false)),
+            ("package", t!("Pacote", "Package"), &package, true, table::sorter::<AutoRow>("package", false)),
+            ("command", t!("Comando", "Command"), &command, true, table::sorter::<AutoRow>("command", false)),
+            ("origin", t!("Origem", "Origin"), &origin, true, table::sorter::<AutoRow>("origin", false)),
+            ("path", t!("Arquivo", "File"), &path, false, table::sorter::<AutoRow>("path", false)),
         ];
         let mut menu_specs = Vec::new();
         for (id, label, c, default_visible, sorter) in specs {
@@ -147,18 +147,18 @@ impl Inner {
         // Barra de ferramentas
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         toolbar.add_css_class("toolbar");
-        let show_drop = gtk::DropDown::from_strings(&["Deste ambiente", "Ativados", "Desativados", "Todos (outros ambientes também)"]);
-        show_drop.set_tooltip_text(Some("Itens marcados só para outros ambientes (GNOME, KDE…) não abrem nesta sessão"));
+        let show_drop = gtk::DropDown::from_strings(&[t!("Deste ambiente", "This desktop"), t!("Ativados", "Enabled"), t!("Desativados", "Disabled"), t!("Todos (outros ambientes também)", "All (other desktops too)")]);
+        show_drop.set_tooltip_text(Some(t!("Itens marcados só para outros ambientes (GNOME, KDE…) não abrem nesta sessão", "Items marked only for other desktops (GNOME, KDE…) don't open in this session")));
         let (sh, f) = (show.clone(), filter.clone());
         show_drop.connect_selected_notify(move |d| {
             sh.set(d.selected());
             f.changed(gtk::FilterChange::Different);
         });
-        toolbar.append(&gtk::Label::new(Some("Mostrar:")));
+        toolbar.append(&gtk::Label::new(Some(t!("Mostrar:", "Show:"))));
         toolbar.append(&show_drop);
         toolbar.append(&gtk::Box::builder().hexpand(true).build());
         let note = gtk::Label::builder()
-            .label("As mudanças valem a partir da próxima sessão")
+            .label(t!("As mudanças valem a partir da próxima sessão", "Changes take effect from the next session"))
             .xalign(1.0)
             .ellipsize(pango::EllipsizeMode::End)
             .build();
@@ -167,7 +167,7 @@ impl Inner {
 
         // Cabeçalho
         let search = gtk::SearchEntry::builder()
-            .placeholder_text("Pesquisar por nome, comando ou pacote")
+            .placeholder_text(t!("Pesquisar por nome, comando ou pacote", "Search by name, command or package"))
             .width_chars(10)
             .max_width_chars(36)
             .build();
@@ -177,9 +177,9 @@ impl Inner {
             f.changed(gtk::FilterChange::Different);
         });
         let reload =
-            gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text("Atualizar a lista").action_name("auto.reload").build();
+            gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text(t!("Atualizar a lista", "Refresh the list")).action_name("auto.reload").build();
         let cols = columns::menu_button(ID, &menu_specs, &ctx.settings);
-        let toggle_label = adw::ButtonContent::builder().icon_name("media-playback-stop-symbolic").label("Desativar").build();
+        let toggle_label = adw::ButtonContent::builder().icon_name("media-playback-stop-symbolic").label(t!("Desativar", "Disable")).build();
         let toggle = gtk::Button::builder().child(&toggle_label).action_name("auto.toggle").build();
         let head = header::build(Some(search.upcast_ref()), &[reload.upcast_ref()], &[cols.upcast_ref(), toggle.upcast_ref()]);
 
@@ -194,7 +194,7 @@ impl Inner {
         body.append(&gtk::ScrolledWindow::builder().child(&view).vexpand(true).build());
         body.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         body.append(&footer);
-        let nav = content_page(ID, "Inicialização", &head, &body);
+        let nav = content_page(ID, t!("Inicialização", "Startup"), &head, &body);
 
         Self {
             me: weak.clone(),
@@ -236,7 +236,7 @@ impl Inner {
                 None::<&gio::Cancellable>,
                 move |r| {
                     if let Err(e) = r {
-                        ctx.toast(&format!("Não foi possível abrir: {e}"));
+                        ctx.toast(&tf!("Não foi possível abrir: {e}", "Could not open: {e}"));
                     }
                 },
             );
@@ -244,7 +244,7 @@ impl Inner {
         table::add_action(g, "copy-command", w(), |i| {
             if let Some(cmd) = i.selected().and_then(|e| e.exec) {
                 i.view.clipboard().set_text(&cmd);
-                i.ctx.toast("Comando copiado");
+                i.ctx.toast(t!("Comando copiado", "Command copied"));
             }
         });
         self.nav.insert_action_group("auto", Some(&self.actions));
@@ -284,9 +284,9 @@ impl Inner {
         on("open-file", &|e| e.path().is_some());
         on("copy-command", &|e| e.exec.is_some());
         let enabled = e.as_ref().is_none_or(|e| e.enabled);
-        self.toggle_label.set_label(if enabled { "Desativar" } else { "Ativar" });
+        self.toggle_label.set_label(if enabled { t!("Desativar", "Disable") } else { t!("Ativar", "Enable") });
         self.toggle_label.set_icon_name(if enabled { "media-playback-stop-symbolic" } else { "media-playback-start-symbolic" });
-        self.toggle.set_tooltip_text(Some(if enabled { "Não abrir este item com a sessão" } else { "Abrir este item com a sessão" }));
+        self.toggle.set_tooltip_text(Some(if enabled { t!("Não abrir este item com a sessão", "Don't open this item with the session") } else { t!("Abrir este item com a sessão", "Open this item with the session") }));
     }
 
     fn update_summary(&self) {
@@ -297,10 +297,10 @@ impl Inner {
             here += usize::from(applies);
             on += usize::from(applies && enabled);
         }
-        let mut text = format!("{here} itens nesta sessão · {on} ativados");
+        let mut text = tf!("{here} itens nesta sessão · {on} ativados", "{here} items in this session · {on} enabled");
         let other = rows.len() - here;
         if other > 0 {
-            text.push_str(&format!(" · {other} de outros ambientes"));
+            text.push_str(&tf!(" · {other} de outros ambientes", " · {other} from other desktops"));
         }
         self.summary.set_label(&text);
     }
@@ -391,25 +391,28 @@ impl Inner {
             let Some(i) = w.upgrade() else { return };
             if !enabled && autostart::is_critical(&e.id) {
                 let d = adw::AlertDialog::builder()
-                    .heading(format!("Desativar “{}”?", e.name))
-                    .body(
+                    .heading(tf!("Desativar “{}”?", "Disable “{}”?", e.name))
+                    .body(t!(
                         "Este item faz parte da área de trabalho (configurações, chaveiro de senhas, \
                          autorização ou acessibilidade). Sem ele, partes da sessão podem parar de \
                          funcionar a partir do próximo login.",
-                    )
+                        "This item is part of the desktop (settings, password keyring, \
+                         authorization or accessibility). Without it, parts of the session may stop \
+                         working from the next login."
+                    ))
                     .close_response("cancel")
                     .default_response("cancel")
                     .build();
-                d.add_response("cancel", "Cancelar");
-                d.add_response("go", "Desativar mesmo assim");
+                d.add_response("cancel", t!("Cancelar", "Cancel"));
+                d.add_response("go", t!("Desativar mesmo assim", "Disable anyway"));
                 d.set_response_appearance("go", adw::ResponseAppearance::Destructive);
                 if d.choose_future(Some(&i.ctx.window)).await != "go" {
                     return;
                 }
             }
             match autostart::set_enabled(&HostRoot::system(), &home, &e, enabled) {
-                Ok(_) => i.ctx.toast(&format!("“{}” {} na próxima sessão", e.name, if enabled { "vai abrir" } else { "não vai abrir" })),
-                Err(err) => i.ctx.toast(&format!("Não foi possível alterar “{}”: {err}", e.name)),
+                Ok(_) => i.ctx.toast(&tf!("“{}” {} na próxima sessão", "“{}” {} in the next session", e.name, if enabled { t!("vai abrir", "will open") } else { t!("não vai abrir", "will not open") })),
+                Err(err) => i.ctx.toast(&tf!("Não foi possível alterar “{}”: {err}", "Could not change “{}”: {err}", e.name)),
             }
             i.load();
         });
@@ -429,22 +432,22 @@ impl Inner {
             let Some(i) = w.upgrade() else { return };
             if remove {
                 let d = adw::AlertDialog::builder()
-                    .heading(format!("Remover “{}” da inicialização?", e.name))
-                    .body("O atalho de inicialização vai para a Lixeira. O programa continua instalado.")
+                    .heading(tf!("Remover “{}” da inicialização?", "Remove “{}” from startup?", e.name))
+                    .body(t!("O atalho de inicialização vai para a Lixeira. O programa continua instalado.", "The startup entry goes to the Trash. The program stays installed."))
                     .close_response("cancel")
                     .default_response("cancel")
                     .build();
-                d.add_response("cancel", "Cancelar");
-                d.add_response("go", "Remover");
+                d.add_response("cancel", t!("Cancelar", "Cancel"));
+                d.add_response("go", t!("Remover", "Remove"));
                 d.set_response_appearance("go", adw::ResponseAppearance::Destructive);
                 if d.choose_future(Some(&i.ctx.window)).await != "go" {
                     return;
                 }
             }
             match gio::File::for_path(&path).trash_future(glib::Priority::DEFAULT).await {
-                Ok(()) if remove => i.ctx.toast(&format!("“{}” removido (está na Lixeira)", e.name)),
-                Ok(()) => i.ctx.toast(&format!("“{}” voltou ao padrão do sistema", e.name)),
-                Err(err) => i.ctx.toast(&format!("Não foi possível mover para a Lixeira: {err}")),
+                Ok(()) if remove => i.ctx.toast(&tf!("“{}” removido (está na Lixeira)", "“{}” removed (it is in the Trash)", e.name)),
+                Ok(()) => i.ctx.toast(&tf!("“{}” voltou ao padrão do sistema", "“{}” is back to the system default", e.name)),
+                Err(err) => i.ctx.toast(&tf!("Não foi possível mover para a Lixeira: {err}", "Could not move to the Trash: {err}")),
             }
             i.load();
         });
@@ -456,7 +459,7 @@ impl Page for StartupPage {
         ID
     }
     fn title(&self) -> &'static str {
-        "Inicialização"
+        t!("Inicialização", "Startup")
     }
     fn icon(&self) -> &'static str {
         "cp-startup-symbolic"

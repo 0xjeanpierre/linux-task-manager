@@ -143,10 +143,10 @@ pub fn with_enabled(text: &str, enabled: bool) -> String {
 pub fn set_enabled(host: &HostRoot, home: &str, entry: &Entry, enabled: bool) -> std::io::Result<String> {
     use std::io::{Error, ErrorKind};
     if entry.id.contains('/') || entry.id.starts_with('.') || !entry.id.ends_with(".desktop") {
-        return Err(Error::new(ErrorKind::InvalidInput, "nome de arquivo inválido"));
+        return Err(Error::new(ErrorKind::InvalidInput, t!("nome de arquivo inválido", "invalid file name")));
     }
-    let src = entry.path().ok_or_else(|| Error::new(ErrorKind::NotFound, "item sem arquivo"))?;
-    let text = host.read_string(src).ok_or_else(|| Error::new(ErrorKind::NotFound, format!("não deu para ler {src}")))?;
+    let src = entry.path().ok_or_else(|| Error::new(ErrorKind::NotFound, t!("item sem arquivo", "item without a file")))?;
+    let text = host.read_string(src).ok_or_else(|| Error::new(ErrorKind::NotFound, tf!("não deu para ler {src}", "could not read {src}")))?;
     let dir = user_dir(home);
     let local_dir = host.local(&dir);
     std::fs::create_dir_all(&local_dir)?;

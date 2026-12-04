@@ -42,26 +42,28 @@ pub enum Action {
 impl Action {
     pub fn verb(self) -> &'static str {
         match self {
-            Action::Start => "iniciar",
-            Action::Stop => "parar",
-            Action::Restart => "reiniciar",
-            Action::Enable => "ativar",
-            Action::Disable => "desativar",
+            Action::Start => t!("iniciar", "start"),
+            Action::Stop => t!("parar", "stop"),
+            Action::Restart => t!("reiniciar", "restart"),
+            Action::Enable => t!("ativar", "enable"),
+            Action::Disable => t!("desativar", "disable"),
         }
     }
     pub fn done(self) -> &'static str {
         match self {
-            Action::Start => "iniciado",
-            Action::Stop => "parado",
-            Action::Restart => "reiniciado",
-            Action::Enable => "agora inicia automaticamente",
-            Action::Disable => "agora inicia só manualmente",
+            Action::Start => t!("iniciado", "started"),
+            Action::Stop => t!("parado", "stopped"),
+            Action::Restart => t!("reiniciado", "restarted"),
+            Action::Enable => t!("agora inicia automaticamente", "now starts automatically"),
+            Action::Disable => t!("agora inicia só manualmente", "now starts only manually"),
         }
     }
 }
 
 /// Mensagem de autorização negada/cancelada (vira um aviso curto).
-pub const DENIED: &str = "autorização negada ou cancelada";
+pub fn denied() -> &'static str {
+    t!("autorização negada ou cancelada", "authorization denied or canceled")
+}
 
 fn friendly(e: &glib::Error) -> String {
     let name = gio::DBusError::remote_error(e).map(|n| n.to_string()).unwrap_or_default();
@@ -72,17 +74,17 @@ fn friendly(e: &glib::Error) -> String {
         "org.freedesktop.DBus.Error.AccessDenied"
         | "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired"
         | "org.freedesktop.PolicyKit1.Error.NotAuthorized"
-        | "org.freedesktop.PolicyKit1.Error.Cancelled" => DENIED.into(),
-        "org.freedesktop.systemd1.NoSuchUnit" => "serviço não encontrado".into(),
-        "org.freedesktop.systemd1.UnitMasked" => "o serviço está bloqueado (mascarado)".into(),
-        _ if e.matches(gio::IOErrorEnum::TimedOut) => "tempo esgotado esperando a autorização".into(),
+        | "org.freedesktop.PolicyKit1.Error.Cancelled" => denied().into(),
+        "org.freedesktop.systemd1.NoSuchUnit" => t!("serviço não encontrado", "service not found").into(),
+        "org.freedesktop.systemd1.UnitMasked" => t!("o serviço está bloqueado (mascarado)", "the service is blocked (masked)").into(),
+        _ if e.matches(gio::IOErrorEnum::TimedOut) => t!("tempo esgotado esperando a autorização", "timed out waiting for authorization").into(),
         _ if msg.is_empty() => e.to_string(),
         _ => msg,
     }
 }
 
 async fn bus(scope: Scope) -> Result<gio::DBusConnection, String> {
-    gio::bus_get_future(scope.bus()).await.map_err(|e| format!("sem acesso ao D-Bus: {e}"))
+    gio::bus_get_future(scope.bus()).await.map_err(|e| tf!("sem acesso ao D-Bus: {e}", "no access to D-Bus: {e}"))
 }
 
 async fn call(
@@ -142,11 +144,11 @@ pub async fn main_pid(scope: Scope, unit: &str) -> u32 {
 fn job_result(result: &str) -> Result<(), String> {
     match result {
         "done" | "skipped" => Ok(()),
-        "canceled" => Err("a operação foi cancelada".into()),
-        "timeout" => Err("o serviço demorou demais para responder".into()),
-        "dependency" => Err("um serviço do qual ele depende falhou".into()),
-        "unsupported" => Err("operação não suportada por este serviço".into()),
-        _ => Err("o serviço falhou; veja os detalhes com journalctl -u".into()),
+        "canceled" => Err(t!("a operação foi cancelada", "the operation was canceled").into()),
+        "timeout" => Err(t!("o serviço demorou demais para responder", "the service took too long to respond").into()),
+        "dependency" => Err(t!("um serviço do qual ele depende falhou", "a service it depends on failed").into()),
+        "unsupported" => Err(t!("operação não suportada por este serviço", "operation not supported by this service").into()),
+        _ => Err(t!("o serviço falhou; veja os detalhes com journalctl -u", "the service failed; see details with journalctl -u").into()),
     }
 }
 
@@ -163,7 +165,7 @@ pub async fn run(scope: Scope, action: Action, unit: &str) -> Result<(), String>
                 call(&bus, "DisableUnitFiles", Some(&args), "(a(sss))", true).await?
             };
             if action == Action::Enable && r.child_value(0).get::<bool>() == Some(false) {
-                return Err("este serviço não tem seção [Install]; ele só inicia quando outro precisa dele".into());
+                return Err(t!("este serviço não tem seção [Install]; ele só inicia quando outro precisa dele", "this service has no [Install] section; it only starts when another one needs it").into());
             }
             // como o `systemctl enable`: recarrega a configuração
             call(&bus, "Reload", None, "()", true).await?;

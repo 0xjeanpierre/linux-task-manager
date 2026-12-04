@@ -88,7 +88,7 @@ impl Inner {
                 .bind(&l, "css-classes", gtk::Widget::NONE);
             table::attach(cell, l.upcast_ref(), &on_ctx);
         });
-        gtk::ColumnViewColumn::builder().title("Estado").factory(&f).resizable(true).fixed_width(130).build()
+        gtk::ColumnViewColumn::builder().title(t!("Estado", "State")).factory(&f).resizable(true).fixed_width(130).build()
     }
 
     fn build(ctx: Rc<Ctx>, weak: &Weak<Inner>) -> Self {
@@ -106,43 +106,43 @@ impl Inner {
 
         let menu_model = gio::Menu::new();
         let run = gio::Menu::new();
-        run.append(Some("Iniciar"), Some("svc.start"));
-        run.append(Some("Parar"), Some("svc.stop"));
-        run.append(Some("Reiniciar"), Some("svc.restart"));
+        run.append(Some(t!("Iniciar", "Start")), Some("svc.start"));
+        run.append(Some(t!("Parar", "Stop")), Some("svc.stop"));
+        run.append(Some(t!("Reiniciar", "Restart")), Some("svc.restart"));
         menu_model.append_section(None, &run);
         let boot = gio::Menu::new();
-        boot.append(Some("Iniciar automaticamente"), Some("svc.enable"));
-        boot.append(Some("Iniciar só manualmente"), Some("svc.disable"));
+        boot.append(Some(t!("Iniciar automaticamente", "Start automatically")), Some("svc.enable"));
+        boot.append(Some(t!("Iniciar só manualmente", "Start manually only")), Some("svc.disable"));
         menu_model.append_section(None, &boot);
         let more = gio::Menu::new();
-        more.append(Some("Abrir local do arquivo"), Some("svc.open-file"));
-        more.append(Some("Copiar nome"), Some("svc.copy-name"));
-        more.append(Some("Copiar comando do log"), Some("svc.copy-log"));
+        more.append(Some(t!("Abrir local do arquivo", "Open file location")), Some("svc.open-file"));
+        more.append(Some(t!("Copiar nome", "Copy name")), Some("svc.copy-name"));
+        more.append(Some(t!("Copiar comando do log", "Copy log command")), Some("svc.copy-log"));
         menu_model.append_section(None, &more);
         let on_ctx = table::context_menu(&view, &selection, &menu_model);
 
         let col = |title: &str, p: &'static str, numeric: bool, tip: bool| table::text_column::<SvcRow>(title, p, numeric, tip, &on_ctx);
-        let name = col("Nome", "name", false, true);
+        let name = col(t!("Nome", "Name"), "name", false, true);
         name.set_fixed_width(220);
-        let description = col("Descrição", "description", false, true);
+        let description = col(t!("Descrição", "Description"), "description", false, true);
         description.set_expand(true);
         let state = Self::state_column(&on_ctx);
-        let startup = col("Inicialização", "startup", false, false);
+        let startup = col(t!("Inicialização", "Startup type"), "startup", false, false);
         startup.set_fixed_width(130);
         let pid = col("PID", "pid-text", true, false);
         pid.set_fixed_width(80);
-        let unit = col("Unidade", "unit", false, true);
-        let raw = col("Estado (systemd)", "raw-state", false, false);
-        let path = col("Arquivo", "path", false, true);
+        let unit = col(t!("Unidade", "Unit"), "unit", false, true);
+        let raw = col(t!("Estado (systemd)", "State (systemd)"), "raw-state", false, false);
+        let path = col(t!("Arquivo", "File"), "path", false, true);
         let specs = [
-            ("name", "Nome", &name, true, table::sorter::<SvcRow>("name", false)),
-            ("description", "Descrição", &description, true, table::sorter::<SvcRow>("description", false)),
-            ("state", "Estado", &state, true, table::sorter::<SvcRow>("state-rank", true)),
-            ("startup", "Inicialização", &startup, true, table::sorter::<SvcRow>("startup", false)),
+            ("name", t!("Nome", "Name"), &name, true, table::sorter::<SvcRow>("name", false)),
+            ("description", t!("Descrição", "Description"), &description, true, table::sorter::<SvcRow>("description", false)),
+            ("state", t!("Estado", "State"), &state, true, table::sorter::<SvcRow>("state-rank", true)),
+            ("startup", t!("Inicialização", "Startup type"), &startup, true, table::sorter::<SvcRow>("startup", false)),
             ("pid", "PID", &pid, true, table::sorter::<SvcRow>("pid", true)),
-            ("unit", "Unidade", &unit, false, table::sorter::<SvcRow>("unit", false)),
-            ("raw", "Estado (systemd)", &raw, false, table::sorter::<SvcRow>("raw-state", false)),
-            ("path", "Arquivo", &path, false, table::sorter::<SvcRow>("path", false)),
+            ("unit", t!("Unidade", "Unit"), &unit, false, table::sorter::<SvcRow>("unit", false)),
+            ("raw", t!("Estado (systemd)", "State (systemd)"), &raw, false, table::sorter::<SvcRow>("raw-state", false)),
+            ("path", t!("Arquivo", "File"), &path, false, table::sorter::<SvcRow>("path", false)),
         ];
         let mut menu_specs = Vec::new();
         for (id, label, c, default_visible, sorter) in specs {
@@ -157,53 +157,53 @@ impl Inner {
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         toolbar.add_css_class("toolbar");
         let system = gtk::ToggleButton::builder()
-            .label("Sistema")
+            .label(t!("Sistema", "System"))
             .active(true)
-            .tooltip_text("Serviços do sistema (pedem senha de administrador)")
+            .tooltip_text(t!("Serviços do sistema (pedem senha de administrador)", "System services (ask for the administrator password)"))
             .build();
         let user =
-            gtk::ToggleButton::builder().label("Usuário").group(&system).tooltip_text("Serviços da sua sessão (systemd --user)").build();
+            gtk::ToggleButton::builder().label(t!("Usuário", "User")).group(&system).tooltip_text(t!("Serviços da sua sessão (systemd --user)", "Services of your session (systemd --user)")).build();
         let scope_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         scope_box.add_css_class("linked");
         scope_box.append(&system);
         scope_box.append(&user);
         toolbar.append(&scope_box);
-        let show_drop = gtk::DropDown::from_strings(&["Todos", "Em execução", "Parados", "Com falha"]);
+        let show_drop = gtk::DropDown::from_strings(&[t!("Todos", "All"), t!("Em execução", "Running"), t!("Parados", "Stopped"), t!("Com falha", "Failed")]);
         let (sh, f) = (show.clone(), filter.clone());
         show_drop.connect_selected_notify(move |d| {
             sh.set(d.selected());
             f.changed(gtk::FilterChange::Different);
         });
-        toolbar.append(&gtk::Label::new(Some("Mostrar:")));
+        toolbar.append(&gtk::Label::new(Some(t!("Mostrar:", "Show:"))));
         toolbar.append(&show_drop);
         toolbar.append(&gtk::Separator::new(gtk::Orientation::Vertical));
         for (icon, tip, action) in [
-            ("media-playback-start-symbolic", "Iniciar o serviço", "svc.start"),
-            ("media-playback-stop-symbolic", "Parar o serviço", "svc.stop"),
-            ("media-playlist-repeat-symbolic", "Reiniciar o serviço", "svc.restart"),
+            ("media-playback-start-symbolic", t!("Iniciar o serviço", "Start the service"), "svc.start"),
+            ("media-playback-stop-symbolic", t!("Parar o serviço", "Stop the service"), "svc.stop"),
+            ("media-playlist-repeat-symbolic", t!("Reiniciar o serviço", "Restart the service"), "svc.restart"),
         ] {
             let b = gtk::Button::builder().icon_name(icon).tooltip_text(tip).action_name(action).build();
             b.add_css_class("flat");
             toolbar.append(&b);
         }
         let boot_menu = gio::Menu::new();
-        boot_menu.append(Some("Automática (inicia com o sistema)"), Some("svc.enable"));
-        boot_menu.append(Some("Manual (só quando pedido)"), Some("svc.disable"));
+        boot_menu.append(Some(t!("Automática (inicia com o sistema)", "Automatic (starts with the system)")), Some("svc.enable"));
+        boot_menu.append(Some(t!("Manual (só quando pedido)", "Manual (only when requested)")), Some("svc.disable"));
         let boot_button =
-            gtk::MenuButton::builder().label("Inicialização").menu_model(&boot_menu).tooltip_text("Mudar o tipo de inicialização").build();
+            gtk::MenuButton::builder().label(t!("Inicialização", "Startup type")).menu_model(&boot_menu).tooltip_text(t!("Mudar o tipo de inicialização", "Change the startup type")).build();
         boot_button.add_css_class("flat");
         toolbar.append(&boot_button);
 
         // Cabeçalho
         let search =
-            gtk::SearchEntry::builder().placeholder_text("Pesquisar por nome ou descrição").width_chars(10).max_width_chars(36).build();
+            gtk::SearchEntry::builder().placeholder_text(t!("Pesquisar por nome ou descrição", "Search by name or description")).width_chars(10).max_width_chars(36).build();
         let (q, f) = (query.clone(), filter.clone());
         search.connect_search_changed(move |e| {
             q.replace(e.text().trim().to_lowercase());
             f.changed(gtk::FilterChange::Different);
         });
         let reload =
-            gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text("Atualizar a lista").action_name("svc.reload").build();
+            gtk::Button::builder().icon_name("view-refresh-symbolic").tooltip_text(t!("Atualizar a lista", "Refresh the list")).action_name("svc.reload").build();
         let cols = columns::menu_button(ID, &menu_specs, &ctx.settings);
         let head = header::build(Some(search.upcast_ref()), &[reload.upcast_ref()], &[cols.upcast_ref()]);
 
@@ -219,20 +219,20 @@ impl Inner {
         body.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         body.append(&footer);
 
-        let loading = adw::StatusPage::builder().title("Lendo serviços…").build();
+        let loading = adw::StatusPage::builder().title(t!("Lendo serviços…", "Reading services…")).build();
         loading.set_child(Some(&gtk::Spinner::builder().spinning(true).width_request(32).height_request(32).build()));
-        let retry = gtk::Button::builder().label("Tentar de novo").halign(gtk::Align::Center).action_name("svc.reload").build();
+        let retry = gtk::Button::builder().label(t!("Tentar de novo", "Try again")).halign(gtk::Align::Center).action_name("svc.reload").build();
         retry.add_css_class("pill");
         let error = adw::StatusPage::builder()
             .icon_name("dialog-error-symbolic")
-            .title("Não foi possível falar com o systemd")
+            .title(t!("Não foi possível falar com o systemd", "Could not talk to systemd"))
             .child(&retry)
             .build();
         let stack = gtk::Stack::new();
         stack.add_named(&loading, Some("loading"));
         stack.add_named(&body, Some("table"));
         stack.add_named(&error, Some("error"));
-        let nav = content_page(ID, "Serviços", &head, &stack);
+        let nav = content_page(ID, t!("Serviços", "Services"), &head, &stack);
 
         let w = weak.clone();
         user.connect_toggled(move |b| {
@@ -282,7 +282,7 @@ impl Inner {
                 None::<&gio::Cancellable>,
                 move |r| {
                     if let Err(e) = r {
-                        ctx.toast(&format!("Não foi possível abrir: {e}"));
+                        ctx.toast(&tf!("Não foi possível abrir: {e}", "Could not open: {e}"));
                     }
                 },
             );
@@ -290,14 +290,14 @@ impl Inner {
         table::add_action(g, "copy-name", w(), |i| {
             if let Some(s) = i.selected() {
                 i.view.clipboard().set_text(&s.name);
-                i.ctx.toast("Nome do serviço copiado");
+                i.ctx.toast(t!("Nome do serviço copiado", "Service name copied"));
             }
         });
         table::add_action(g, "copy-log", w(), |i| {
             if let Some(s) = i.selected() {
                 let user = if i.scope.get() == Scope::User { "--user " } else { "" };
                 i.view.clipboard().set_text(&format!("journalctl {user}-b -u {}", s.name));
-                i.ctx.toast("Comando copiado: cole no terminal para ver o log");
+                i.ctx.toast(t!("Comando copiado: cole no terminal para ver o log", "Command copied: paste it in a terminal to see the log"));
             }
         });
         self.nav.insert_action_group("svc", Some(&self.actions));
@@ -355,13 +355,13 @@ impl Inner {
             running += usize::from(active == "active" && sub == "running");
             failed += usize::from(active == "failed");
         }
-        let mut text = format!("{total} serviços · {running} em execução");
+        let mut text = tf!("{total} serviços · {running} em execução", "{total} services · {running} running");
         if failed > 0 {
-            text.push_str(&format!(" · {failed} com falha"));
+            text.push_str(&tf!(" · {failed} com falha", " · {failed} failed"));
         }
         let shown = self.filtered.n_items() as usize;
         if shown != total {
-            text.push_str(&format!(" · mostrando {shown}"));
+            text.push_str(&tf!(" · mostrando {shown}", " · showing {shown}"));
         }
         self.summary.set_label(&text);
     }
@@ -506,11 +506,11 @@ impl Inner {
             let name = s.short_name();
             match result {
                 Ok(()) => i.ctx.toast(&format!("“{name}” {}", action.done())),
-                Err(e) if e == systemd::DENIED => i.ctx.toast(&format!("Não foi possível {} “{name}”: {e}", action.verb())),
+                Err(e) if e == systemd::denied() => i.ctx.toast(&tf!("Não foi possível {} “{name}”: {e}", "Could not {} “{name}”: {e}", action.verb())),
                 Err(e) => {
                     let body = if e.ends_with("journalctl -u") { format!("{e} {}", s.name) } else { e };
-                    let d = adw::AlertDialog::builder().heading(format!("Não foi possível {} “{name}”", action.verb())).body(body).build();
-                    d.add_response("ok", "Fechar");
+                    let d = adw::AlertDialog::builder().heading(tf!("Não foi possível {} “{name}”", "Could not {} “{name}”", action.verb())).body(body).build();
+                    d.add_response("ok", t!("Fechar", "Close"));
                     d.present(Some(&i.ctx.window));
                 }
             }
@@ -523,15 +523,17 @@ impl Inner {
     async fn confirm_critical(&self, s: &Service, action: Action) -> bool {
         let dialog = adw::AlertDialog::builder()
             .heading(format!("{} “{}”?", capitalize(action.verb()), s.short_name()))
-            .body(
+            .body(t!(
                 "Este serviço é essencial para o sistema ou para a sessão. \
                  Mexer nele pode derrubar a rede, o som, a tela de login ou a própria sessão.",
-            )
+                "This service is essential for the system or the session. \
+                 Changing it may bring down the network, sound, the login screen or the session itself."
+            ))
             .close_response("cancel")
             .default_response("cancel")
             .build();
-        dialog.add_response("cancel", "Cancelar");
-        dialog.add_response("go", &format!("{} mesmo assim", capitalize(action.verb())));
+        dialog.add_response("cancel", t!("Cancelar", "Cancel"));
+        dialog.add_response("go", &tf!("{} mesmo assim", "{} anyway", capitalize(action.verb())));
         dialog.set_response_appearance("go", adw::ResponseAppearance::Destructive);
         dialog.choose_future(Some(&self.ctx.window)).await == "go"
     }
@@ -547,7 +549,7 @@ impl Page for ServicesPage {
         ID
     }
     fn title(&self) -> &'static str {
-        "Serviços"
+        t!("Serviços", "Services")
     }
     fn icon(&self) -> &'static str {
         "cp-services-symbolic"

@@ -155,7 +155,7 @@ impl PerformancePage {
 
         let under = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         let left = label("stat-caption");
-        left.set_label("60 segundos");
+        left.set_label(t!("60 segundos", "60 seconds"));
         left.set_hexpand(true);
         let zero = label("stat-caption");
         zero.set_label("0");
@@ -186,8 +186,8 @@ impl PerformancePage {
         };
         let details = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         details.set_homogeneous(true);
-        details.append(&card("Agora", live.upcast_ref()));
-        details.append(&card("Detalhes", facts.upcast_ref()));
+        details.append(&card(t!("Agora", "Now"), live.upcast_ref()));
+        details.append(&card(t!("Detalhes", "Details"), facts.upcast_ref()));
 
         let right = gtk::Box::new(gtk::Orientation::Vertical, 6);
         right.set_margin_top(18);
@@ -210,8 +210,8 @@ impl PerformancePage {
         body.append(&right_scroll);
 
         let head = header::build(None, &[], &[]);
-        let nav = content_page(ID, "Desempenho", &head, &body);
-        // "Por núcleo" fica no menu do botão direito sobre o gráfico da CPU
+        let nav = content_page(ID, t!("Desempenho", "Performance"), &head, &body);
+        // t!("Por núcleo", "Per core") fica no menu do botão direito sobre o gráfico da CPU
         let per_core = gio::SimpleAction::new_stateful("per-core", None, &false.to_variant());
         let group = gio::SimpleActionGroup::new();
         group.add_action(&per_core);
@@ -282,9 +282,9 @@ impl Inner {
             }
         });
 
-        // botão direito no gráfico (só na CPU): menu com "Por núcleo"
+        // botão direito no gráfico (só na CPU): menu com t!("Por núcleo", "Per core")
         let menu = gio::Menu::new();
-        menu.append(Some("Por núcleo"), Some("perf.per-core"));
+        menu.append(Some(t!("Por núcleo", "Per core")), Some("perf.per-core"));
         let popover = gtk::PopoverMenu::from_model(Some(&menu));
         popover.set_has_arrow(false);
         popover.set_halign(gtk::Align::Start);
@@ -450,7 +450,7 @@ impl Inner {
         for (t, chip) in self.temps.borrow().iter().zip(&snap.temps) {
             let now: Vec<f64> = chip.sensors.iter().map(|s| s.celsius).collect();
             t.hist.borrow_mut().push(&now);
-            let crit = chip.crit.map(|c| format!("  ·  crítica {}", celsius(c))).unwrap_or_default();
+            let crit = chip.crit.map(|c| tf!("  ·  crítica {}", "  ·  critical {}", celsius(c))).unwrap_or_default();
             t.header.set_label(&format!("{}   {}{crit}", chip.title, celsius(chip.main)));
             for (l, s) in t.values.iter().zip(&chip.sensors) {
                 l.set_label(&celsius(s.celsius));
@@ -484,7 +484,7 @@ impl Inner {
     }
 
     fn disk_title(&self, index: usize, name: &str) -> String {
-        format!("Disco {index} ({name})")
+        tf!("Disco {index} ({name})", "Disk {index} ({name})")
     }
 
     fn net_title(snap: &Snapshot, name: &str) -> &'static str {
@@ -528,7 +528,7 @@ impl Inner {
                     let m = &snap.mem;
                     let swap_pct = if m.swap_total == 0 { 0.0 } else { m.swap_used() as f64 / m.swap_total as f64 * 100.0 };
                     r.hist.borrow_mut().push(&[mem_pct, swap_pct]);
-                    r.title.set_label("Memória");
+                    r.title.set_label(t!("Memória", "Memory"));
                     let swap = if m.swap_total > 0 {
                         format!("\nSwap {}/{}", format::bytes(m.swap_used()), format::bytes(m.swap_total))
                     } else {
@@ -547,9 +547,9 @@ impl Inner {
                     r.title.set_label(&self.disk_title(disk_index, name));
                     disk_index += 1;
                     let kind = if d.device.removable {
-                        "Removível"
+                        t!("Removível", "Removable")
                     } else if d.device.rotational {
-                        "HD"
+                        t!("HD", "HDD")
                     } else {
                         "SSD"
                     };
@@ -559,8 +559,7 @@ impl Inner {
                     let Some(nt) = snap.nets.iter().find(|n| &n.iface.name == name) else { continue };
                     r.hist.borrow_mut().push(&[nt.rx_bps, nt.tx_bps]);
                     r.title.set_label(Self::net_title(snap, name));
-                    r.detail.set_label(&format!(
-                        "{name}\nE: {}  R: {}",
+                    r.detail.set_label(&tf!("{name}\nE: {}  R: {}", "{name}\nS: {}  R: {}",
                         format::net_rate(nt.tx_bps).trim_end_matches(" Kbps"),
                         format::net_rate(nt.rx_bps)
                     ));
@@ -568,7 +567,7 @@ impl Inner {
                 Kind::Temp(_) => {
                     let mains: Vec<f64> = snap.temps.iter().map(|c| c.main).collect();
                     r.hist.borrow_mut().push(&mains);
-                    r.title.set_label("Temperatura");
+                    r.title.set_label(t!("Temperatura", "Temperature"));
                     let top: Vec<String> = snap.temps.iter().take(2).map(|c| format!("{} {}", c.title, celsius(c.main))).collect();
                     r.detail.set_label(&top.join("\n"));
                 }
@@ -597,11 +596,11 @@ impl Inner {
         let now = values.last().copied().unwrap_or(0.0);
         let label = match &r.kind {
             Kind::Cpu => format!("CPU {}", format::percent(now)),
-            Kind::Mem => format!("Memória {}", format::percent(now)),
-            Kind::Disk(n) => format!("Disco {n} {}", format::percent(now)),
+            Kind::Mem => tf!("Memória {}", "Memory {}", format::percent(now)),
+            Kind::Disk(n) => tf!("Disco {n} {}", "Disk {n} {}", format::percent(now)),
             Kind::Net(n) => {
                 let rx = snap.nets.iter().find(|x| &x.iface.name == n).map(|x| x.rx_bps).unwrap_or(0.0);
-                format!("Rede {n} ↓ {}", format::net_rate(rx))
+                tf!("Rede {n} ↓ {}", "Network {n} ↓ {}", format::net_rate(rx))
             }
             Kind::Temp(_) => snap.temps.first().map(|c| format!("{} {}", c.title, celsius(c.main))).unwrap_or_default(),
         };
@@ -703,19 +702,19 @@ impl Inner {
                 (
                     "CPU".into(),
                     self.cpu_info.model.clone().unwrap_or_default(),
-                    "% de utilização",
+                    t!("% de utilização", "% utilization"),
                     "100%".into(),
                     vec![
-                        ("Utilização", format::percent(f64::from(snap.cpu.total))),
-                        ("Velocidade", snap.cpu.freq_mhz.map(format::ghz).unwrap_or_else(na)),
-                        ("Processos", procs.to_string()),
-                        ("Threads", snap.thread_count.to_string()),
-                        ("Tempo de atividade", snap.uptime.map(format::uptime).unwrap_or_else(na)),
+                        (t!("Utilização", "Utilization"), format::percent(f64::from(snap.cpu.total))),
+                        (t!("Velocidade", "Speed"), snap.cpu.freq_mhz.map(format::ghz).unwrap_or_else(na)),
+                        (t!("Processos", "Processes"), procs.to_string()),
+                        (t!("Threads", "Threads"), snap.thread_count.to_string()),
+                        (t!("Tempo de atividade", "Up time"), snap.uptime.map(format::uptime).unwrap_or_else(na)),
                     ],
                     vec![
-                        ("Velocidade máxima:", self.max_mhz.map(format::ghz).unwrap_or_else(na)),
-                        ("Núcleos:", self.cpu_info.physical.map(|n| n.to_string()).unwrap_or_else(na)),
-                        ("Processadores lógicos:", self.cpu_info.logical.to_string()),
+                        (t!("Velocidade máxima:", "Maximum speed:"), self.max_mhz.map(format::ghz).unwrap_or_else(na)),
+                        (t!("Núcleos:", "Cores:"), self.cpu_info.physical.map(|n| n.to_string()).unwrap_or_else(na)),
+                        (t!("Processadores lógicos:", "Logical processors:"), self.cpu_info.logical.to_string()),
                     ],
                 )
             }
@@ -723,22 +722,22 @@ impl Inner {
                 let m = &snap.mem;
                 let sw = &snap.swap;
                 let mut live = vec![
-                    ("Em uso", format::bytes(m.used())),
-                    ("Disponível", format::bytes(m.available)),
-                    ("Em cache", format::bytes(m.cached)),
-                    ("Swap em uso", format::bytes(m.swap_used())),
+                    (t!("Em uso", "In use"), format::bytes(m.used())),
+                    (t!("Disponível", "Available"), format::bytes(m.available)),
+                    (t!("Em cache", "Cached"), format::bytes(m.cached)),
+                    (t!("Swap em uso", "Swap in use"), format::bytes(m.swap_used())),
                 ];
                 let (_, ram): (u64, u64) = sw.zram.iter().fold((0, 0), |(o, r), z| (o + z.original, r + z.mem_used));
                 if !sw.zram.is_empty() {
-                    live.push(("Zram (RAM usada)", format::bytes(ram)));
+                    live.push((t!("Zram (RAM usada)", "Zram (RAM used)"), format::bytes(ram)));
                 }
                 if let Some(z) = sw.zswap.as_ref().filter(|z| z.enabled) {
-                    live.push(("Zswap (RAM usada)", format::bytes(z.pool)));
+                    live.push((t!("Zswap (RAM usada)", "Zswap (RAM used)"), format::bytes(z.pool)));
                 }
                 let mut facts = vec![
-                    ("Livre (sem cache):", format::bytes(m.free)),
+                    (t!("Livre (sem cache):", "Free (not cached):"), format::bytes(m.free)),
                     ("Buffers:", format::bytes(m.buffers)),
-                    ("Swap total:", format::bytes(m.swap_total)),
+                    (t!("Swap total:", "Total swap:"), format::bytes(m.swap_total)),
                 ];
                 for d in &sw.devices {
                     let kind = if d.name.contains("zram") {
@@ -746,22 +745,21 @@ impl Inner {
                     } else if d.kind == "file" {
                         "arquivo"
                     } else {
-                        "partição"
+                        t!("partição", "partition")
                     };
                     facts.push((
                         intern(&format!("Swap {}:", d.name.rsplit('/').next().unwrap_or(&d.name))),
-                        format!("{} de {}\n{kind}, prioridade {}", format::bytes(d.used), format::bytes(d.size), d.priority),
+                        tf!("{} de {}\n{kind}, prioridade {}", "{} of {}\n{kind}, priority {}", format::bytes(d.used), format::bytes(d.size), d.priority),
                     ));
                 }
                 if sw.devices.is_empty() {
-                    facts.push(("Swap:", "nenhuma".into()));
+                    facts.push(("Swap:", t!("nenhuma", "none").into()));
                 }
                 for z in &sw.zram {
-                    let ratio = z.ratio().map(|r| format!(", taxa {}×", format::decimal(r, 1))).unwrap_or_default();
+                    let ratio = z.ratio().map(|r| tf!(", taxa {}×", ", ratio {}×", format::decimal(r, 1))).unwrap_or_default();
                     facts.push((
                         intern(&format!("{}:", z.name)),
-                        format!(
-                            "{} → {} de RAM\nmáx. {}, {}{ratio}",
+                        tf!("{} → {} de RAM\nmáx. {}, {}{ratio}", "{} → {} of RAM\nmax. {}, {}{ratio}",
                             format::bytes(z.original),
                             format::bytes(z.mem_used),
                             format::bytes(z.disksize),
@@ -771,12 +769,12 @@ impl Inner {
                 }
                 if let Some(z) = &sw.zswap {
                     let c = z.compressor.as_deref().unwrap_or("—");
-                    facts.push(("Zswap:", if z.enabled { format!("ativo ({c})") } else { "desativado".into() }));
+                    facts.push(("Zswap:", if z.enabled { tf!("ativo ({c})", "active ({c})") } else { t!("desativado", "disabled").into() }));
                 }
                 (
-                    "Memória".into(),
-                    format!("{} no total", format::bytes(m.total)),
-                    "Uso de memória (tracejado: swap)",
+                    t!("Memória", "Memory").into(),
+                    tf!("{} no total", "{} total", format::bytes(m.total)),
+                    t!("Uso de memória (tracejado: swap)", "Memory usage (dashed: swap)"),
                     format::bytes(m.total),
                     live,
                     facts,
@@ -787,9 +785,9 @@ impl Inner {
                 let dev = d.map(|d| d.device.clone());
                 let kind = dev.as_ref().map_or("—", |d| {
                     if d.removable {
-                        "Removível"
+                        t!("Removível", "Removable")
                     } else if d.rotational {
-                        "HD"
+                        t!("HD", "HDD")
                     } else {
                         "SSD"
                     }
@@ -798,18 +796,18 @@ impl Inner {
                 (
                     self.disk_title(disk_index, name),
                     dev.as_ref().and_then(|d| d.model.clone()).unwrap_or_default(),
-                    "Tempo ativo",
+                    t!("Tempo ativo", "Active time"),
                     "100%".into(),
                     vec![
-                        ("Tempo ativo", d.map(|d| format::percent(f64::from(d.active))).unwrap_or_else(na)),
-                        ("Leitura", d.map(|d| format::disk_rate(d.read_bps)).unwrap_or_else(na)),
-                        ("Gravação", d.map(|d| format::disk_rate(d.write_bps)).unwrap_or_else(na)),
+                        (t!("Tempo ativo", "Active time"), d.map(|d| format::percent(f64::from(d.active))).unwrap_or_else(na)),
+                        (t!("Leitura", "Read"), d.map(|d| format::disk_rate(d.read_bps)).unwrap_or_else(na)),
+                        (t!("Gravação", "Write"), d.map(|d| format::disk_rate(d.write_bps)).unwrap_or_else(na)),
                     ],
                     vec![
-                        ("Capacidade:", dev.as_ref().map(|d| format::capacity(d.size)).unwrap_or_else(na)),
-                        ("Tipo:", kind.into()),
-                        ("Dispositivo:", format!("/dev/{name}")),
-                        ("Montagens:", mounts),
+                        (t!("Capacidade:", "Capacity:"), dev.as_ref().map(|d| format::capacity(d.size)).unwrap_or_else(na)),
+                        (t!("Tipo:", "Type:"), kind.into()),
+                        (t!("Dispositivo:", "Device:"), format!("/dev/{name}")),
+                        (t!("Montagens:", "Mount points:"), mounts),
                     ],
                 )
             }
@@ -822,17 +820,17 @@ impl Inner {
                 (
                     Self::net_title(snap, name).into(),
                     name.clone(),
-                    "Vazão (linha: recebimento; tracejado: envio)",
+                    t!("Vazão (linha: recebimento; tracejado: envio)", "Throughput (line: receive; dashed: send)"),
                     format::net_rate(hist.scale()),
                     vec![
-                        ("Enviar", n.map(|n| format::net_rate(n.tx_bps)).unwrap_or_else(na)),
-                        ("Receber", n.map(|n| format::net_rate(n.rx_bps)).unwrap_or_else(na)),
+                        (t!("Enviar", "Send"), n.map(|n| format::net_rate(n.tx_bps)).unwrap_or_else(na)),
+                        (t!("Receber", "Receive"), n.map(|n| format::net_rate(n.rx_bps)).unwrap_or_else(na)),
                     ],
                     vec![
                         ("Interface:", name.clone()),
-                        ("Velocidade do link:", n.and_then(|n| n.iface.speed_mbps).map(|s| format!("{s} Mbps")).unwrap_or_else(na)),
-                        ("Endereço IPv4:", join(v4)),
-                        ("Endereço IPv6:", join(v6)),
+                        (t!("Velocidade do link:", "Link speed:"), n.and_then(|n| n.iface.speed_mbps).map(|s| format!("{s} Mbps")).unwrap_or_else(na)),
+                        (t!("Endereço IPv4:", "IPv4 address:"), join(v4)),
+                        (t!("Endereço IPv6:", "IPv6 address:"), join(v6)),
                     ],
                 )
             }
@@ -840,13 +838,13 @@ impl Inner {
                 let t = &snap.temps;
                 let legend = match t.len() {
                     0 | 1 => "°C".to_string(),
-                    _ => "°C por dispositivo".to_string(),
+                    _ => t!("°C por dispositivo", "°C per device").to_string(),
                 };
                 // o título de cada seção já mostra a temperatura: sem números repetidos
                 let live: Vec<(&'static str, String)> = Vec::new();
                 // cada sensor já aparece na legenda da sua seção
                 let facts = Vec::new();
-                ("Temperatura".into(), "Sensores do kernel (hwmon)".into(), intern(&legend), "100 °C".into(), live, facts)
+                (t!("Temperatura", "Temperature").into(), t!("Sensores do kernel (hwmon)", "Kernel sensors (hwmon)").into(), intern(&legend), "100 °C".into(), live, facts)
             }
         }
     }
@@ -879,7 +877,7 @@ impl Page for PerformancePage {
         ID
     }
     fn title(&self) -> &'static str {
-        "Desempenho"
+        t!("Desempenho", "Performance")
     }
     fn icon(&self) -> &'static str {
         "cp-performance-symbolic"

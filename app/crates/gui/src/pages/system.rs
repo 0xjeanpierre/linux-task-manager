@@ -29,7 +29,7 @@ fn info_row(title: &str, value: &str) -> adw::ActionRow {
 }
 
 fn disks_group(host: &HostRoot) -> adw::PreferencesGroup {
-    let group = adw::PreferencesGroup::builder().title("Armazenamento").build();
+    let group = adw::PreferencesGroup::builder().title(t!("Armazenamento", "Storage")).build();
     for d in system::read_disks(host) {
         let ratio = d.usage_ratio();
         let row = adw::ActionRow::builder().title(&d.mount_point).subtitle(format!("{} · {}", d.device, d.fs_type)).build();
@@ -37,7 +37,7 @@ fn disks_group(host: &HostRoot) -> adw::PreferencesGroup {
         bar.add_offset_value("high", 0.9);
         bar.add_offset_value("full", 1.0);
         let text = gtk::Label::builder()
-            .label(format!("{} livres de {}", format::capacity(d.available), format::capacity(d.total)))
+            .label(tf!("{} livres de {}", "{} free of {}", format::capacity(d.available), format::capacity(d.total)))
             .width_chars(22)
             .xalign(1.0)
             .build();
@@ -58,37 +58,37 @@ impl SystemPage {
         let mem = system::meminfo(&host);
 
         let page = adw::PreferencesPage::new();
-        let pc = adw::PreferencesGroup::builder().title("Este computador").build();
-        pc.add(&info_row("Nome do computador", &system::hostname(&host)));
-        pc.add(&info_row("Sistema", &os.name));
+        let pc = adw::PreferencesGroup::builder().title(t!("Este computador", "This computer")).build();
+        pc.add(&info_row(t!("Nome do computador", "Computer name"), &system::hostname(&host)));
+        pc.add(&info_row(t!("Sistema", "System"), &os.name));
         pc.add(&info_row("Kernel", &system::kernel_release()));
-        pc.add(&info_row("Arquitetura", &system::machine_arch()));
-        let uptime = info_row("Tempo de atividade", &system::uptime(&host).map(format::uptime).unwrap_or_default());
+        pc.add(&info_row(t!("Arquitetura", "Architecture"), &system::machine_arch()));
+        let uptime = info_row(t!("Tempo de atividade", "Up time"), &system::uptime(&host).map(format::uptime).unwrap_or_default());
         pc.add(&uptime);
         page.add(&pc);
 
         let hw = adw::PreferencesGroup::builder().title("Hardware").build();
-        hw.add(&info_row("Processador", cpu.model.as_deref().unwrap_or("—")));
+        hw.add(&info_row(t!("Processador", "Processor"), cpu.model.as_deref().unwrap_or("—")));
         let cores = match cpu.physical {
-            Some(p) => format!("{p} núcleos, {} processadores lógicos", cpu.logical),
-            None => format!("{} processadores lógicos", cpu.logical),
+            Some(p) => tf!("{p} núcleos, {} processadores lógicos", "{p} cores, {} logical processors", cpu.logical),
+            None => tf!("{} processadores lógicos", "{} logical processors", cpu.logical),
         };
-        hw.add(&info_row("Núcleos", &cores));
-        let memory = info_row("Memória", "");
+        hw.add(&info_row(t!("Núcleos", "Cores"), &cores));
+        let memory = info_row(t!("Memória", "Memory"), "");
         hw.add(&memory);
         page.add(&hw);
 
         let base = baseline::load(&host);
         if base.available {
             let inst = adw::PreferencesGroup::builder()
-                .title("Instalação")
-                .description("Lido de /var/log/installer, gravado pelo instalador do sistema")
+                .title(t!("Instalação", "Installation"))
+                .description(t!("Lido de /var/log/installer, gravado pelo instalador do sistema", "Read from /var/log/installer, written by the system installer"))
                 .build();
             if let Some(t) = base.installed_at {
-                inst.add(&info_row("Data da instalação", &format::date(t, true)));
+                inst.add(&info_row(t!("Data da instalação", "Installation date"), &format::date(t, true)));
             }
             if let Some(m) = &base.media {
-                inst.add(&info_row("Mídia de instalação", m));
+                inst.add(&info_row(t!("Mídia de instalação", "Installation media"), m));
             }
             page.add(&inst);
         }
@@ -96,14 +96,14 @@ impl SystemPage {
         page.add(&disks_group(&host));
 
         let head = header::build(None, &[], &[]);
-        let nav = content_page(ID, "Sistema", &head, &page);
+        let nav = content_page(ID, t!("Sistema", "System"), &head, &page);
         let this = Self { ctx, nav, uptime, memory };
         this.set_memory(&mem);
         this
     }
 
     fn set_memory(&self, mem: &system::MemInfo) {
-        self.memory.set_subtitle(&format!("{} ({} em uso)", format::bytes(mem.total), format::bytes(mem.used())));
+        self.memory.set_subtitle(&tf!("{} ({} em uso)", "{} ({} in use)", format::bytes(mem.total), format::bytes(mem.used())));
     }
 }
 
@@ -112,7 +112,7 @@ impl Page for SystemPage {
         ID
     }
     fn title(&self) -> &'static str {
-        "Sistema"
+        t!("Sistema", "System")
     }
     fn icon(&self) -> &'static str {
         "cp-system-symbolic"

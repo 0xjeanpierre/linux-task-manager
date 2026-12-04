@@ -50,6 +50,8 @@ pub struct Settings {
     /// Último recurso clicado em Desempenho ("cpu", "mem", "disk:sda"…),
     /// mostrado como miniatura na bandeja.
     pub tray_resource: String,
+    /// Idioma da interface: "system", "pt-BR" ou "en-US".
+    pub language: String,
     /// tabela → coluna → visível.
     pub columns: BTreeMap<String, BTreeMap<String, bool>>,
     /// tabela → coluna → largura escolhida pelo usuário (px).
@@ -68,6 +70,7 @@ impl Default for Settings {
             sidebar: true,
             tray: true,
             tray_resource: String::new(),
+            language: "system".into(),
             columns: BTreeMap::new(),
             widths: BTreeMap::new(),
         }

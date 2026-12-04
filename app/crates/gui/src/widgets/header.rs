@@ -6,7 +6,7 @@ use gtk::gio;
 
 /// Lâmpada acesa no tema claro, apagada (contorno) no escuro "DIM".
 pub fn theme_button() -> gtk::Button {
-    let button = gtk::Button::builder().tooltip_text("Alternar tema claro / escuro").build();
+    let button = gtk::Button::builder().tooltip_text(t!("Alternar tema claro / escuro", "Toggle light / dark theme")).build();
     button.add_css_class("flat");
     let manager = adw::StyleManager::default();
     let update = |b: &gtk::Button, dark: bool| {
@@ -29,18 +29,23 @@ pub fn theme_button() -> gtk::Button {
 pub fn main_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let speed = gio::Menu::new();
-    for (label, ms) in [("Alta (0,5 s)", "500"), ("Normal (1 s)", "1000"), ("Baixa (2 s)", "2000"), ("Pausada", "0")] {
+    for (label, ms) in [(t!("Alta (0,5 s)", "High (0.5 s)"), "500"), (t!("Normal (1 s)", "Normal (1 s)"), "1000"), (t!("Baixa (2 s)", "Low (2 s)"), "2000"), (t!("Pausada", "Paused"), "0")] {
         speed.append(Some(label), Some(&format!("win.interval::{ms}")));
     }
-    menu.append_submenu(Some("Velocidade de atualização"), &speed);
+    menu.append_submenu(Some(t!("Velocidade de atualização", "Update speed")), &speed);
     let theme = gio::Menu::new();
-    for (label, id) in [("Seguir o sistema", "system"), ("Claro", "light"), ("Escuro", "dark")] {
+    for (label, id) in [(t!("Seguir o sistema", "Follow the system"), "system"), (t!("Claro", "Light"), "light"), (t!("Escuro", "Dark"), "dark")] {
         theme.append(Some(label), Some(&format!("win.theme::{id}")));
     }
-    menu.append_submenu(Some("Tema"), &theme);
-    menu.append(Some("Fechar para a bandeja"), Some("win.tray"));
+    menu.append_submenu(Some(t!("Tema", "Theme")), &theme);
+    let lang = gio::Menu::new();
+    for (label, id) in [(t!("Seguir o sistema", "Follow the system"), "system"), ("Português (Brasil)", "pt-BR"), ("English (US)", "en-US")] {
+        lang.append(Some(label), Some(&format!("win.language::{id}")));
+    }
+    menu.append_submenu(Some(t!("Idioma", "Language")), &lang);
+    menu.append(Some(t!("Fechar para a bandeja", "Close to tray")), Some("win.tray"));
     let about = gio::Menu::new();
-    about.append(Some("Sobre o Linux Task Manager"), Some("win.about"));
+    about.append(Some(t!("Sobre o Linux Task Manager", "About Linux Task Manager")), Some("win.about"));
     menu.append_section(None, &about);
     menu
 }
@@ -57,7 +62,7 @@ pub fn sidebar_toggle() -> gtk::ToggleButton {
     gtk::ToggleButton::builder()
         .icon_name("open-menu-symbolic")
         .action_name("win.sidebar")
-        .tooltip_text("Mostrar/ocultar a barra lateral")
+        .tooltip_text(t!("Mostrar/ocultar a barra lateral", "Show/hide the sidebar"))
         .build()
 }
 
@@ -75,29 +80,49 @@ pub fn set_page_toggles_visible(visible: bool) {
     });
 }
 
-pub fn build(title: Option<&gtk::Widget>, start: &[&gtk::Widget], end: &[&gtk::Widget]) -> adw::HeaderBar {
+/// Cabeçalho de uma página: em cima só o título da página (vem da
+/// NavigationPage), o tema e o menu, como em Desempenho; a busca e os botões
+/// da página ficam numa barra logo abaixo (`tools`).
+pub struct Head {
+    pub bar: adw::HeaderBar,
+    pub tools: Option<gtk::Box>,
+}
+
+pub fn build(search: Option<&gtk::Widget>, start: &[&gtk::Widget], end: &[&gtk::Widget]) -> Head {
     let header = adw::HeaderBar::new();
-    if let Some(t) = title {
-        header.set_title_widget(Some(t));
-    }
     // três barras no cabeçalho da página: só no modo estreito
     let sidebar = sidebar_toggle();
     sidebar.set_visible(PAGE_TOGGLES_VISIBLE.with(|v| v.get()));
     PAGE_TOGGLES.with(|l| l.borrow_mut().push(sidebar.downgrade()));
     header.pack_start(&sidebar);
-    for w in start {
-        header.pack_start(*w);
-    }
     let menu = gtk::MenuButton::builder()
         .icon_name("view-more-symbolic")
         .menu_model(&main_menu())
-        .tooltip_text("Menu principal")
+        .tooltip_text(t!("Menu principal", "Main menu"))
         .primary(true)
         .build();
     header.pack_end(&menu);
     header.pack_end(&theme_button());
-    for w in end {
-        header.pack_end(*w);
-    }
-    header
+
+    let tools = (search.is_some() || !start.is_empty() || !end.is_empty()).then(|| {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        row.add_css_class("toolbar");
+        row.add_css_class("page-tools");
+        for w in start {
+            row.append(*w);
+        }
+        match search {
+            Some(s) => {
+                s.set_hexpand(true);
+                row.append(s);
+            }
+            None => row.append(&gtk::Box::builder().hexpand(true).build()),
+        }
+        // `end` vem na ordem do pack_end (de fora para dentro)
+        for w in end.iter().rev() {
+            row.append(*w);
+        }
+        row
+    });
+    Head { bar: header, tools }
 }

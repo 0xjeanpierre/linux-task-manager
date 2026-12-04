@@ -72,19 +72,19 @@ glib::wrapper! {
 /// Categorias principais do freedesktop em português.
 pub fn category_label(c: &str) -> String {
     match c {
-        "AudioVideo" => "Áudio e vídeo",
-        "Audio" => "Áudio",
-        "Video" => "Vídeo",
-        "Development" => "Desenvolvimento",
-        "Education" => "Educação",
-        "Game" => "Jogos",
-        "Graphics" => "Gráficos",
+        "AudioVideo" => t!("Áudio e vídeo", "Audio & video"),
+        "Audio" => t!("Áudio", "Audio"),
+        "Video" => t!("Vídeo", "Video"),
+        "Development" => t!("Desenvolvimento", "Development"),
+        "Education" => t!("Educação", "Education"),
+        "Game" => t!("Jogos", "Games"),
+        "Graphics" => t!("Gráficos", "Graphics"),
         "Network" => "Internet",
-        "Office" => "Escritório",
-        "Science" => "Ciência",
-        "Settings" => "Configurações",
-        "System" => "Sistema",
-        "Utility" => "Acessórios",
+        "Office" => t!("Escritório", "Office"),
+        "Science" => t!("Ciência", "Science"),
+        "Settings" => t!("Configurações", "Settings"),
+        "System" => t!("Sistema", "System"),
+        "Utility" => t!("Acessórios", "Accessories"),
         other => other,
     }
     .to_string()
@@ -116,10 +116,10 @@ impl ProgRow {
         i.installed.set(secs);
         i.installed_text.replace(item.installed_at.map(|t| format::date(t, false)).unwrap_or_default());
         let (text, rank) = match (item.preinstalled, is_core(item)) {
-            (_, true) => ("Sim · básico", 3),
-            (Some(true), _) => ("Sim", 2),
+            (_, true) => (t!("Sim · básico", "Yes · essential"), 3),
+            (Some(true), _) => (t!("Sim", "Yes"), 2),
             (None, _) => ("—", 1),
-            (Some(false), _) => ("Não", 0),
+            (Some(false), _) => (t!("Não", "No"), 0),
         };
         i.system_text.replace(text.to_string());
         i.system_rank.set(rank);
@@ -128,8 +128,8 @@ impl ProgRow {
         i.description.replace(item.description.clone().unwrap_or_default());
         i.arch.replace(item.arch.clone().unwrap_or_default());
         i.scope_text.replace(match item.scope {
-            Scope::System => "Sistema".into(),
-            Scope::User => "Usuário".into(),
+            Scope::System => t!("Sistema", "System").into(),
+            Scope::User => t!("Usuário", "User").into(),
         });
         i.search.replace(
             [Some(&item.name), Some(&item.package), item.description.as_ref(), item.publisher.as_ref(), item.category.as_ref()]

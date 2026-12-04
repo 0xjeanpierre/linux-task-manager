@@ -43,6 +43,42 @@ fn install_actions(ctx: &Rc<Ctx>) {
     });
     window.add_action(&action);
 
+    // Idioma: o texto é montado na abertura, então troca reiniciando o app
+    let language = ctx.settings.borrow().language.clone();
+    let action = gio::SimpleAction::new_stateful("language", Some(glib::VariantTy::STRING), &language.to_variant());
+    let c = ctx.clone();
+    action.connect_activate(move |a, param| {
+        let Some(id) = param.and_then(|p| p.get::<String>()) else { return };
+        if a.state().and_then(|v| v.get::<String>()).as_deref() == Some(id.as_str()) {
+            return;
+        }
+        a.set_state(&id.to_variant());
+        {
+            let mut s = c.settings.borrow_mut();
+            s.language = id.clone();
+            s.save();
+        }
+        // a mensagem já sai no idioma escolhido
+        let was_en = cp_core::i18n::is_en();
+        cp_core::i18n::apply(&id);
+        let toast = adw::Toast::builder()
+            .title(t!("O idioma muda ao reiniciar o app", "The language changes when the app restarts"))
+            .button_label(t!("Reiniciar agora", "Restart now"))
+            .action_name("win.restart")
+            .timeout(0)
+            .build();
+        cp_core::i18n::apply(if was_en { "en-US" } else { "pt-BR" });
+        c.toasts.add_toast(toast);
+    });
+    window.add_action(&action);
+    let action = gio::SimpleAction::new("restart", None);
+    let w = window.clone();
+    action.connect_activate(move |_, _| {
+        crate::RESTART.store(true, std::sync::atomic::Ordering::Relaxed);
+        WidgetExt::activate_action(&w, "win.quit", None).ok();
+    });
+    window.add_action(&action);
+
     let interval = ctx.settings.borrow().interval_ms.to_string();
     let action = gio::SimpleAction::new_stateful("interval", Some(glib::VariantTy::STRING), &interval.to_variant());
     let c = ctx.clone();
@@ -63,7 +99,7 @@ fn install_actions(ctx: &Rc<Ctx>) {
             .application_name(APP_NAME)
             .application_icon(crate::APP_ID)
             .version(env!("CARGO_PKG_VERSION"))
-            .comments("Gerenciador de tarefas e painel de controle para Linux, feito com GTK 4 e libadwaita.")
+            .comments(t!("Gerenciador de tarefas e painel de controle para Linux, feito com GTK 4 e libadwaita.", "Task manager and control panel for Linux, built with GTK 4 and libadwaita."))
             .build()
             .present(Some(&w));
     });
@@ -91,6 +127,7 @@ pub fn activate(app: &adw::Application) {
         return;
     }
     let settings = Rc::new(RefCell::new(Settings::load()));
+    cp_core::i18n::apply(&settings.borrow().language);
     apply_theme(settings.borrow().theme);
     let (sampler, rx) = sampler::spawn(settings.borrow().interval_ms);
 
@@ -155,8 +192,8 @@ pub fn activate(app: &adw::Application) {
             return;
         }
         let title = match row.index() {
-            0 => Some("Gerenciador de tarefas"),
-            5 => Some("Painel de controle"),
+            0 => Some(t!("Gerenciador de tarefas", "Task manager")),
+            5 => Some(t!("Painel de controle", "Control panel")),
             _ => None,
         };
         row.set_header(
@@ -358,7 +395,7 @@ pub fn activate(app: &adw::Application) {
     action.connect_change_state(move |a, value| {
         let on = value.and_then(|v| v.get::<bool>()).unwrap_or(false);
         if on && icon.borrow().is_none() {
-            c.toasts.add_toast(adw::Toast::new("Bandeja do sistema indisponível nesta sessão"));
+            c.toasts.add_toast(adw::Toast::new(t!("Bandeja do sistema indisponível nesta sessão", "System tray unavailable in this session")));
             return;
         }
         a.set_state(&on.to_variant());

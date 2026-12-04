@@ -134,15 +134,15 @@ pub fn is_critical(name: &str) -> bool {
 /// Estado do processo em português.
 pub fn state_label(state: char) -> &'static str {
     match state {
-        'R' => "Executando",
-        'S' => "Em espera",
-        'D' => "Aguardando E/S",
-        'Z' => "Zumbi",
-        'T' => "Parado",
-        't' => "Em depuração",
-        'I' => "Ocioso",
-        'X' | 'x' => "Encerrado",
-        'P' => "Estacionado",
+        'R' => t!("Executando", "Running"),
+        'S' => t!("Em espera", "Sleeping"),
+        'D' => t!("Aguardando E/S", "Waiting for I/O"),
+        'Z' => t!("Zumbi", "Zombie"),
+        'T' => t!("Parado", "Stopped"),
+        't' => t!("Em depuração", "Being debugged"),
+        'I' => t!("Ocioso", "Idle"),
+        'X' | 'x' => t!("Encerrado", "Dead"),
+        'P' => t!("Estacionado", "Parked"),
         _ => "",
     }
 }

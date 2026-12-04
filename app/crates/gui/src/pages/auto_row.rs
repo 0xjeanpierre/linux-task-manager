@@ -61,9 +61,9 @@ fn icon_for(icon: Option<&str>) -> gio::Icon {
 
 pub fn origin_label(e: &Entry) -> &'static str {
     match (e.system_path.is_some(), e.user_path.is_some()) {
-        (true, true) => "Sistema (alterado)",
-        (true, false) => "Sistema",
-        _ => "Usuário",
+        (true, true) => t!("Sistema (alterado)", "System (modified)"),
+        (true, false) => t!("Sistema", "System"),
+        _ => t!("Usuário", "User"),
     }
 }
 
@@ -97,9 +97,9 @@ impl AutoRow {
         }
         set_text!(self, tooltip, "tooltip", e.comment.clone().unwrap_or_else(|| e.name.clone()));
         let (status, class, rank) = match (e.applies, e.enabled) {
-            (false, _) => ("Não se aplica", "dim-label", 2),
-            (true, true) => ("Ativado", "", 0),
-            (true, false) => ("Desativado", "dim-label", 1),
+            (false, _) => (t!("Não se aplica", "Not applicable"), "dim-label", 2),
+            (true, true) => (t!("Ativado", "Enabled"), "", 0),
+            (true, false) => (t!("Desativado", "Disabled"), "dim-label", 1),
         };
         set_text!(self, status, "status", status.to_string());
         set_text!(self, status_class, "status-class", class.to_string());

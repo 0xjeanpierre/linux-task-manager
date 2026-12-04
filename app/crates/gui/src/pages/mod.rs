@@ -74,9 +74,12 @@ pub trait Page {
     fn shown(&self) {}
 }
 
-pub fn content_page(id: &str, title: &str, header: &adw::HeaderBar, body: &impl IsA<gtk::Widget>) -> adw::NavigationPage {
+pub fn content_page(id: &str, title: &str, header: &crate::widgets::header::Head, body: &impl IsA<gtk::Widget>) -> adw::NavigationPage {
     let view = adw::ToolbarView::new();
-    view.add_top_bar(header);
+    view.add_top_bar(&header.bar);
+    if let Some(tools) = &header.tools {
+        view.add_top_bar(tools);
+    }
     view.set_content(Some(body));
     adw::NavigationPage::builder().title(title).tag(id).child(&view).build()
 }

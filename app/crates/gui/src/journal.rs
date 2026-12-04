@@ -63,14 +63,14 @@ pub struct Query {
 
 pub fn priority_name(p: u8) -> &'static str {
     match p {
-        0 => "Emergência",
-        1 => "Alerta",
-        2 => "Crítico",
-        3 => "Erro",
-        4 => "Aviso",
-        5 => "Notícia",
-        6 => "Info",
-        _ => "Depuração",
+        0 => t!("Emergência", "Emergency"),
+        1 => t!("Alerta", "Alert"),
+        2 => t!("Crítico", "Critical"),
+        3 => t!("Erro", "Error"),
+        4 => t!("Aviso", "Warning"),
+        5 => t!("Notícia", "Notice"),
+        6 => t!("Info", "Info"),
+        _ => t!("Depuração", "Debug"),
     }
 }
 
@@ -133,7 +133,13 @@ pub fn parse_syslog(line: &str) -> Option<Entry> {
     let time_text = match (stamp.get(0..10), stamp.get(11..19)) {
         (Some(d), Some(t)) if stamp.as_bytes().get(10) == Some(&b'T') => {
             let p: Vec<&str> = d.split('-').collect();
-            if p.len() == 3 { format!("{}/{}/{} {t}", p[2], p[1], p[0]) } else { stamp.to_string() }
+            if p.len() == 3 {
+                // dd/mm/aaaa ou mm/dd/yyyy, conforme o idioma
+                let (a, b) = if cp_core::i18n::is_en() { (p[1], p[2]) } else { (p[2], p[1]) };
+                format!("{a}/{b}/{} {t}", p[0])
+            } else {
+                stamp.to_string()
+            }
         }
         _ => stamp.to_string(),
     };
@@ -148,14 +154,17 @@ pub fn parse_syslog(line: &str) -> Option<Entry> {
     })
 }
 
-/// Linha do `dmesg -T -x`: `kern  :info  : [Thu Dec  3 13:36:17 2026] msg`.
-pub fn parse_dmesg(line: &str) -> Option<Entry> {
+/// Linha do `dmesg -x`: `kern  :info  : [  123.456789] msg`. O instante vem
+/// de `boot_us` (hora do boot) + segundos desde o boot, e é mostrado como no
+/// `dmesg -T`. Não usamos o `-T` do próprio dmesg: depois de suspender ele
+/// erra a hora (fica horas à frente) e o "Limpar" não filtrava nada.
+pub fn parse_dmesg(line: &str, boot_us: i64) -> Option<Entry> {
     let (facility, rest) = line.split_once(':')?;
     let (level, rest) = rest.split_once(':')?;
     let rest = rest.trim_start();
-    let (time_text, message) = match rest.strip_prefix('[').and_then(|r| r.split_once("] ")) {
-        Some((t, m)) => (t.to_string(), m),
-        None => (String::new(), rest),
+    let (secs, message) = match rest.strip_prefix('[').and_then(|r| r.split_once("] ")) {
+        Some((t, m)) => (t.trim().parse::<f64>().ok(), m),
+        None => (None, rest),
     };
     let priority = match level.trim() {
         "emerg" => 0,
@@ -167,9 +176,10 @@ pub fn parse_dmesg(line: &str) -> Option<Entry> {
         "info" => 6,
         _ => 7,
     };
+    let time_us = secs.map(|s| boot_us + (s * 1e6) as i64).unwrap_or(0);
     Some(Entry {
-        time_us: dmesg_time(&time_text).unwrap_or(0),
-        time_text,
+        time_us,
+        time_text: if secs.is_some() { dmesg_text(time_us) } else { String::new() },
         priority,
         source: facility.trim().to_string(),
         unit: String::new(),
@@ -177,16 +187,25 @@ pub fn parse_dmesg(line: &str) -> Option<Entry> {
     })
 }
 
-/// `Thu Dec  3 13:36:17 2026` (hora local) → µs desde 1970.
-fn dmesg_time(t: &str) -> Option<i64> {
-    let p: Vec<&str> = t.split_whitespace().collect();
-    let [_, mon, day, hms, year] = p.as_slice() else { return None };
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let month = MONTHS.iter().position(|m| m == mon)? as i32 + 1;
-    let hms: Vec<f64> = hms.split(':').filter_map(|x| x.parse().ok()).collect();
-    let [h, m, sec] = hms.as_slice() else { return None };
-    let d = glib::DateTime::from_local(year.parse().ok()?, month, day.parse().ok()?, *h as i32, *m as i32, *sec).ok()?;
-    Some(d.to_unix() * 1_000_000)
+/// Hora local no estilo do `dmesg -T`: `Thu Dec  3 13:36:17 2026`.
+fn dmesg_text(us: i64) -> String {
+    glib::DateTime::from_unix_local(us / 1_000_000)
+        .ok()
+        .and_then(|d| {
+            const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+            const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            let day = DAYS.get(d.day_of_week() as usize - 1)?;
+            let mon = MONTHS.get(d.month() as usize - 1)?;
+            Some(format!("{day} {mon} {:2} {:02}:{:02}:{:02} {}", d.day_of_month(), d.hour(), d.minute(), d.second(), d.year()))
+        })
+        .unwrap_or_default()
+}
+
+/// Hora do boot (µs desde 1970): agora − tempo ligado (`/proc/uptime`, que
+/// conta como o relógio do dmesg).
+fn boot_time_us() -> i64 {
+    let up = std::fs::read_to_string("/proc/uptime").ok().and_then(|s| s.split_whitespace().next()?.parse::<f64>().ok());
+    glib::real_time() - (up.unwrap_or(0.0) * 1e6) as i64
 }
 
 fn matches(line: &str, needle_lower: &str) -> bool {
@@ -194,7 +213,7 @@ fn matches(line: &str, needle_lower: &str) -> bool {
 }
 
 /// Últimas `limit` linhas de `lines` que contêm o texto (mais novas primeiro).
-fn last_matching<'a>(lines: impl Iterator<Item = &'a str>, q: &Query, parse: fn(&str) -> Option<Entry>) -> Vec<Entry> {
+fn last_matching<'a>(lines: impl Iterator<Item = &'a str>, q: &Query, parse: impl Fn(&str) -> Option<Entry>) -> Vec<Entry> {
     let needle = q.search.trim().to_lowercase();
     let mut keep: VecDeque<Entry> = VecDeque::new();
     for line in lines {
@@ -217,7 +236,7 @@ fn last_matching<'a>(lines: impl Iterator<Item = &'a str>, q: &Query, parse: fn(
 pub fn read_syslog(path: &str, q: &Query) -> Result<Vec<Entry>, String> {
     let mut file = std::fs::File::open(path).map_err(|e| {
         if e.kind() == std::io::ErrorKind::PermissionDenied {
-            format!("Sem permissão para ler {path} (o usuário precisa estar no grupo \"adm\").")
+            tf!("Sem permissão para ler {path} (o usuário precisa estar no grupo \"adm\").", "No permission to read {path} (the user must be in the \"adm\" group).")
         } else {
             format!("{path}: {e}")
         }
@@ -256,17 +275,18 @@ pub fn read_syslog(path: &str, q: &Query) -> Result<Vec<Entry>, String> {
 }
 
 pub fn read_dmesg(q: &Query) -> Result<Vec<Entry>, String> {
-    let out = Command::new("dmesg").args(["-T", "-x"]).output().map_err(|e| format!("dmesg: {e}"))?;
+    let out = Command::new("dmesg").arg("-x").output().map_err(|e| format!("dmesg: {e}"))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
         return Err(if err.contains("ermission") || err.contains("Operation not permitted") {
-            format!("{err}\nO kernel restringe o dmesg (kernel.dmesg_restrict = 1).")
+            tf!("{err}\nO kernel restringe o dmesg (kernel.dmesg_restrict = 1).", "{err}\nThe kernel restricts dmesg (kernel.dmesg_restrict = 1).")
         } else {
             err
         });
     }
     let text = String::from_utf8_lossy(&out.stdout);
-    Ok(last_matching(text.lines(), q, parse_dmesg))
+    let boot = boot_time_us();
+    Ok(last_matching(text.lines(), q, |l| parse_dmesg(l, boot)))
 }
 
 /// Lê a fonte pedida (bloqueante: chamar fora da thread do GTK).
@@ -358,7 +378,8 @@ mod tests {
         assert_eq!(e.time_text, "29/11/2026 00:00:03");
         assert_eq!(e.source, "systemd");
         assert_eq!(e.message, "rsyslog.service: ok");
-        let d = parse_dmesg("kern  :err   : [Thu Dec  3 13:36:17 2026] usb 1-3: falhou").unwrap();
+        let boot = glib::DateTime::from_local(2026, 12, 3, 13, 0, 0.0).unwrap().to_unix() * 1_000_000;
+        let d = parse_dmesg("kern  :err   : [ 2177.500000] usb 1-3: falhou", boot).unwrap();
         assert_eq!((d.priority, d.source.as_str()), (3, "kern"));
         assert_eq!(d.time_text, "Thu Dec  3 13:36:17 2026");
         assert_eq!(d.message, "usb 1-3: falhou");
@@ -391,6 +412,9 @@ mod tests {
             let got = read(&q).unwrap_or_else(|e| panic!("{source:?}: {e}"));
             assert!(!got.is_empty() && got.len() <= 5, "{source:?}: {} linhas", got.len());
             assert!(got.iter().all(|e| !e.time_text.is_empty()), "{source:?}: data com -T");
+            // depois de suspender, o `dmesg -T` punha horas no futuro e o "Limpar" não filtrava
+            let now = glib::real_time() + 2_000_000;
+            assert!(got.iter().all(|e| e.time_us <= now), "{source:?}: registro no futuro: {:?}", got[0].time_text);
             let q = Query { search: "zz-nao-existe-zz-9f8e".into(), ..q };
             assert!(read(&q).unwrap().is_empty());
         }
@@ -409,9 +433,10 @@ mod tests {
         let q = Query { source: Source::Syslog, limit: 10, max_priority: 7, search: String::new(), since_us: Some(since) };
         let got: Vec<String> = read_syslog(p.to_str().unwrap(), &q).unwrap().into_iter().map(|e| e.message).collect();
         assert_eq!(got, ["depois", "no segundo"]);
-        let d = parse_dmesg("kern  :info  : [Thu Dec  3 13:36:17 2026] x").unwrap();
-        let local = glib::DateTime::from_local(2026, 12, 3, 13, 36, 17.0).unwrap().to_unix() * 1_000_000;
-        assert_eq!(d.time_us, local);
+        // dmesg: o instante é boot + segundos, comparável com o "Limpar"
+        let boot = 1_800_000_000_000_000;
+        let d = parse_dmesg("kern  :info  : [   10.250000] x", boot).unwrap();
+        assert_eq!(d.time_us, boot + 10_250_000);
         let q = Query { source: Source::Journal, limit: 1, max_priority: 7, search: String::new(), since_us: Some(1_700_000_000_123_456) };
         assert!(args(&q).contains(&"--since=@1700000000".to_string()));
     }

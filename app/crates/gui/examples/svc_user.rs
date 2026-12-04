@@ -1,6 +1,9 @@
 //! Exercita as ações de serviço numa unit de usuário (sem senha):
 //!   cargo run --example svc_user -- <unit> start|stop|restart|enable|disable|list
 #![allow(dead_code)]
+#[macro_use]
+extern crate cp_core;
+
 #[path = "../src/systemd.rs"]
 mod systemd;
 

@@ -96,7 +96,7 @@ impl ksni::Tray for AppTray {
         use ksni::menu::*;
         vec![
             StandardItem {
-                label: "Mostrar".into(),
+                label: t!("Mostrar", "Show").into(),
                 activate: Box::new(|t: &mut Self| {
                     let _ = t.tx.send_blocking(Cmd::Show);
                 }),
@@ -105,7 +105,7 @@ impl ksni::Tray for AppTray {
             .into(),
             MenuItem::Separator,
             StandardItem {
-                label: "Sair".into(),
+                label: t!("Sair", "Quit").into(),
                 icon_name: "application-exit".into(),
                 activate: Box::new(|t: &mut Self| {
                     let _ = t.tx.send_blocking(Cmd::Quit);

@@ -33,7 +33,7 @@ fn section(title: &str, lines: &[String], css: Option<&str>) -> gtk::Box {
     t.add_css_class("heading");
     let mut text = lines.iter().take(MAX).cloned().collect::<Vec<_>>().join("\n");
     if lines.len() > MAX {
-        text.push_str(&format!("\n… e mais {}", lines.len() - MAX));
+        text.push_str(&tf!("\n… e mais {}", "\n… and {} more", lines.len() - MAX));
     }
     let l = gtk::Label::builder().label(text).xalign(0.0).wrap(true).selectable(true).build();
     if let Some(c) = css {
@@ -102,7 +102,7 @@ fn render(body: &gtk::Box, plan: &RemovalPlan, folders: bool) {
     }
     let names = |v: &[(&Item, String)]| v.iter().map(|(i, t)| format!("{}  ({t})", i.name)).collect::<Vec<_>>();
     if !plan.apt.is_empty() {
-        body.append(&section(&format!("Pacotes APT ({})", plan.apt.len()), &names(&plan.apt), None));
+        body.append(&section(&tf!("Pacotes APT ({})", "APT packages ({})", plan.apt.len()), &names(&plan.apt), None));
     }
     if !plan.flatpak.is_empty() {
         body.append(&section(&format!("Flatpak ({})", plan.flatpak.len()), &names(&plan.flatpak), None));
@@ -113,19 +113,19 @@ fn render(body: &gtk::Box, plan: &RemovalPlan, folders: bool) {
             .iter()
             .map(|i| {
                 let a = local_action(i, folders);
-                let mut s = format!("{} — {} item(ns) para a Lixeira", a.name, a.trash.len());
+                let mut s = tf!("{} — {} item(ns) para a Lixeira", "{} — {} item(s) to the Trash", a.name, a.trash.len());
                 if let Some(m) = a.manual {
-                    s.push_str(&format!("; {m} precisa ser removido como administrador"));
+                    s.push_str(&tf!("; {m} precisa ser removido como administrador", "; {m} must be removed as administrator"));
                 }
                 s
             })
             .collect();
-        body.append(&section(&format!("Programas locais ({})", plan.local.len()), &lines, None));
+        body.append(&section(&tf!("Programas locais ({})", "Local programs ({})", plan.local.len()), &lines, None));
     }
     let list = |v: &[&Item]| v.iter().map(|i| i.name.clone()).collect::<Vec<_>>();
     if !plan.protected.is_empty() {
         body.append(&section(
-            &format!("Ficarão de fora: vieram com o sistema ({})", plan.protected.len()),
+            &tf!("Ficarão de fora: vieram com o sistema ({})", "Left out: came with the system ({})", plan.protected.len()),
             &list(&plan.protected),
             Some("protected-list"),
         ));
@@ -135,22 +135,22 @@ fn render(body: &gtk::Box, plan: &RemovalPlan, folders: bool) {
         v.extend(list(&plan.core));
         v.sort();
         v.dedup();
-        body.append(&section("Atenção: itens do sistema incluídos", &v, Some("protected-list")));
+        body.append(&section(t!("Atenção: itens do sistema incluídos", "Warning: system items included"), &v, Some("protected-list")));
     }
     if !plan.invalid.is_empty() {
-        body.append(&section("Ignorados (nome inválido)", &list(&plan.invalid), None));
+        body.append(&section(t!("Ignorados (nome inválido)", "Skipped (invalid name)"), &list(&plan.invalid), None));
     }
     let cmd = commands(plan, folders);
     if !cmd.is_empty() {
         let label = gtk::Label::builder().label(&cmd).xalign(0.0).wrap(true).selectable(true).build();
         label.add_css_class("monospace");
-        let copy = gtk::Button::builder().label("Copiar").halign(gtk::Align::Start).build();
+        let copy = gtk::Button::builder().label(t!("Copiar", "Copy")).halign(gtk::Align::Start).build();
         let c = cmd.clone();
         copy.connect_clicked(move |b| b.clipboard().set_text(&c));
         let inner = gtk::Box::new(gtk::Orientation::Vertical, 6);
         inner.append(&label);
         inner.append(&copy);
-        let exp = gtk::Expander::builder().label("Comandos equivalentes (terminal)").child(&inner).build();
+        let exp = gtk::Expander::builder().label(t!("Comandos equivalentes (terminal)", "Equivalent commands (terminal)")).child(&inner).build();
         body.append(&exp);
     }
 }
@@ -180,7 +180,7 @@ impl Progress {
             content.set_margin_bottom(24);
             content.set_margin_start(24);
             content.set_margin_end(24);
-            let title = gtk::Label::new(Some("Desinstalando"));
+            let title = gtk::Label::new(Some(t!("Desinstalando", "Uninstalling")));
             title.add_css_class("title-3");
             content.append(&title);
             content.append(&spinner);
@@ -224,20 +224,20 @@ async fn run(ctx: Rc<Ctx>, selected: Vec<Item>, all: Rc<Vec<Item>>, native: Opti
     let folders = Rc::new(Cell::new(false));
     let n = selected.len();
     let dialog = adw::AlertDialog::new(
-        Some(&if n == 1 { format!("Desinstalar “{}”?", selected[0].name) } else { format!("Desinstalar {n} itens?") }),
-        Some("Confira o que será feito. Pacotes do sistema pedem sua senha de administrador."),
+        Some(&if n == 1 { tf!("Desinstalar “{}”?", "Uninstall “{}”?", selected[0].name) } else { tf!("Desinstalar {n} itens?", "Uninstall {n} items?") }),
+        Some(t!("Confira o que será feito. Pacotes do sistema pedem sua senha de administrador.", "Check what will be done. System packages ask for your administrator password.")),
     );
     let body = gtk::Box::new(gtk::Orientation::Vertical, 14);
     let options = gtk::ListBox::new();
     options.add_css_class("boxed-list");
     options.set_selection_mode(gtk::SelectionMode::None);
     let include_row = adw::SwitchRow::builder()
-        .title("Incluir também itens do sistema")
-        .subtitle("Não recomendado: pode quebrar a área de trabalho ou o sistema")
+        .title(t!("Incluir também itens do sistema", "Also include system items"))
+        .subtitle(t!("Não recomendado: pode quebrar a área de trabalho ou o sistema", "Not recommended: it may break the desktop or the system"))
         .build();
     let folders_row = adw::SwitchRow::builder()
-        .title("Mover também as pastas dos programas locais para a Lixeira")
-        .subtitle("Por padrão vão só o atalho e o AppImage")
+        .title(t!("Mover também as pastas dos programas locais para a Lixeira", "Also move the local programs' folders to the Trash"))
+        .subtitle(t!("Por padrão vão só o atalho e o AppImage", "By default only the shortcut and the AppImage go"))
         .build();
     let has_protected = selected.iter().any(is_protected);
     let has_folders = selected.iter().any(|i| {
@@ -283,7 +283,7 @@ async fn run(ctx: Rc<Ctx>, selected: Vec<Item>, all: Rc<Vec<Item>>, native: Opti
         .max_content_height(420)
         .build();
     dialog.set_extra_child(Some(&scroller));
-    dialog.add_responses(&[("cancel", "Cancelar"), ("remove", "Desinstalar")]);
+    dialog.add_responses(&[("cancel", t!("Cancelar", "Cancel")), ("remove", t!("Desinstalar", "Uninstall"))]);
     dialog.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
     dialog.set_default_response(Some("cancel"));
     dialog.set_close_response("cancel");
@@ -315,14 +315,14 @@ async fn run(ctx: Rc<Ctx>, selected: Vec<Item>, all: Rc<Vec<Item>>, native: Opti
         if refs.is_empty() {
             continue;
         }
-        progress.show("Removendo apps Flatpak…", None);
+        progress.show(t!("Removendo apps Flatpak…", "Removing Flatpak apps…"), None);
         match flatpak_uninstall(scope, &refs).await {
             Ok(()) => done += refs.len(),
             Err(e) => errors.push(format!("Flatpak: {e}")),
         }
     }
     for a in &locals {
-        progress.show(&format!("Movendo {} para a Lixeira…", a.name), None);
+        progress.show(&tf!("Movendo {} para a Lixeira…", "Moving {} to the Trash…", a.name), None);
         let mut ok = !a.trash.is_empty();
         for path in &a.trash {
             if let Err(e) = gio::File::for_path(path).trash_future(glib::Priority::DEFAULT).await {
@@ -332,7 +332,7 @@ async fn run(ctx: Rc<Ctx>, selected: Vec<Item>, all: Rc<Vec<Item>>, native: Opti
             }
         }
         if let Some(m) = &a.manual {
-            errors.push(format!("{}: remova {m} como administrador (veja os comandos)", a.name));
+            errors.push(tf!("{}: remova {m} como administrador (veja os comandos)", "{}: remove {m} as administrator (see the commands)", a.name));
         }
         if ok {
             done += 1;
@@ -341,10 +341,10 @@ async fn run(ctx: Rc<Ctx>, selected: Vec<Item>, all: Rc<Vec<Item>>, native: Opti
     progress.close();
 
     if errors.is_empty() {
-        ctx.toast(&format!("Desinstalação concluída ({done} item(ns))"));
+        ctx.toast(&tf!("Desinstalação concluída ({done} item(ns))", "Uninstall finished ({done} item(s))"));
     } else {
-        let d = adw::AlertDialog::new(Some("Nem tudo foi desinstalado"), Some(&errors.join("\n")));
-        d.add_response("ok", "Fechar");
+        let d = adw::AlertDialog::new(Some(t!("Nem tudo foi desinstalado", "Not everything was uninstalled")), Some(&errors.join("\n")));
+        d.add_response("ok", t!("Fechar", "Close"));
         d.present(Some(&ctx.window));
     }
     on_done();
@@ -353,14 +353,14 @@ async fn run(ctx: Rc<Ctx>, selected: Vec<Item>, all: Rc<Vec<Item>>, native: Opti
 /// Retorna quantos pacotes saíram; `None` se o usuário desistiu ou a
 /// remoção foi bloqueada pela proteção.
 async fn remove_apt(ctx: &Rc<Ctx>, progress: &Progress, targets: &[String], all: &[Item], include: bool) -> Result<Option<usize>, String> {
-    progress.show("Verificando o que será removido…", None);
+    progress.show(t!("Verificando o que será removido…", "Checking what will be removed…"), None);
     let resolved = pkgkit::resolve(targets).await;
     let mut ids: Vec<String> = resolved.inspect_err(|_| progress.close())?.into_iter().map(|p| p.id).collect();
     ids.sort();
     ids.dedup();
     if ids.is_empty() {
         progress.close();
-        return Err("os pacotes não foram encontrados no PackageKit".into());
+        return Err(t!("os pacotes não foram encontrados no PackageKit", "the packages were not found in PackageKit").into());
     }
     let simulated = pkgkit::remove(&ids, true, |_| {}).await;
     progress.close();
@@ -377,20 +377,24 @@ async fn remove_apt(ctx: &Rc<Ctx>, progress: &Progress, targets: &[String], all:
     if !extra.is_empty() {
         let blocked = !protected_extra.is_empty() && !include;
         let body = if blocked {
-            "Entre eles há itens que vieram com o sistema (em vermelho). Por segurança a remoção foi bloqueada. \
-             Se tiver certeza, desinstale de novo e marque «Incluir também itens do sistema»."
-                .to_string()
+            t!(
+                "Entre eles há itens que vieram com o sistema (em vermelho). Por segurança a remoção foi bloqueada. \
+                 Se tiver certeza, desinstale de novo e marque «Incluir também itens do sistema».",
+                "Some of them came with the system (in red). For safety the removal was blocked. \
+                 If you are sure, uninstall again and check «Also include system items»."
+            )
+            .to_string()
         } else {
-            format!("Para desinstalar o que você marcou, também serão removidos {} pacotes que dependem deles.", extra.len())
+            tf!("Para desinstalar o que você marcou, também serão removidos {} pacotes que dependem deles.", "To uninstall what you checked, {} packages that depend on them will also be removed.", extra.len())
         };
-        let dialog = adw::AlertDialog::new(Some("A remoção leva junto outros pacotes"), Some(&body));
+        let dialog = adw::AlertDialog::new(Some(t!("A remoção leva junto outros pacotes", "The removal takes other packages along")), Some(&body));
         let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
         let ok: Vec<String> = extra.iter().map(|p| p.name().to_string()).filter(|n| !protected_extra.contains(n)).collect();
         if !ok.is_empty() {
-            content.append(&section("Dependentes", &ok, None));
+            content.append(&section(t!("Dependentes", "Dependents"), &ok, None));
         }
         if !protected_extra.is_empty() {
-            content.append(&section("Vieram com o sistema", &protected_extra, Some("protected-list")));
+            content.append(&section(t!("Vieram com o sistema", "Came with the system"), &protected_extra, Some("protected-list")));
         }
         let scroller = gtk::ScrolledWindow::builder()
             .child(&content)
@@ -400,9 +404,9 @@ async fn remove_apt(ctx: &Rc<Ctx>, progress: &Progress, targets: &[String], all:
             .build();
         dialog.set_extra_child(Some(&scroller));
         if blocked {
-            dialog.add_response("cancel", "Entendi");
+            dialog.add_response("cancel", t!("Entendi", "Got it"));
         } else {
-            dialog.add_responses(&[("cancel", "Cancelar"), ("remove", "Remover todos")]);
+            dialog.add_responses(&[("cancel", t!("Cancelar", "Cancel")), ("remove", t!("Remover todos", "Remove all"))]);
             dialog.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
             dialog.set_default_response(Some("cancel"));
         }
@@ -412,7 +416,7 @@ async fn remove_apt(ctx: &Rc<Ctx>, progress: &Progress, targets: &[String], all:
         }
     }
 
-    progress.show("Removendo pacotes… O sistema pode pedir sua senha.", Some(0.0));
+    progress.show(t!("Removendo pacotes… O sistema pode pedir sua senha.", "Removing packages… The system may ask for your password."), Some(0.0));
     let p = progress.clone();
     pkgkit::remove(&ids, false, move |pct| p.fraction(pct)).await?;
     Ok(Some(removing.len()))

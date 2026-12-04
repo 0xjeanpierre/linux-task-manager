@@ -1,4 +1,4 @@
-//! Menu "Colunas": caixas de marcação para mostrar/ocultar colunas de uma
+//! Menu t!("Colunas", "Columns"): caixas de marcação para mostrar/ocultar colunas de uma
 //! tabela, com a escolha salva no settings.toml.
 
 use std::cell::Cell;
@@ -71,6 +71,6 @@ pub fn menu_button(table: &'static str, columns: &[ColumnSpec], settings: &Share
         list.append(&check);
     }
     let popover = gtk::Popover::builder().child(&list).build();
-    let content = adw::ButtonContent::builder().icon_name("cp-columns-symbolic").label("Colunas").build();
-    gtk::MenuButton::builder().child(&content).popover(&popover).tooltip_text("Escolher colunas visíveis").build()
+    let content = adw::ButtonContent::builder().icon_name("cp-columns-symbolic").label(t!("Colunas", "Columns")).build();
+    gtk::MenuButton::builder().child(&content).popover(&popover).tooltip_text(t!("Escolher colunas visíveis", "Choose visible columns")).build()
 }
