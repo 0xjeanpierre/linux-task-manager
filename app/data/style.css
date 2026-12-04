@@ -1,0 +1,53 @@
+/* Linux Task Manager — complementos ao tema (Mint-Y/Adwaita).
+   O modo escuro do tema é cinza ("DIM"), nunca preto puro. */
+
+/* Tabelas densas: linhas compactas, números alinhados */
+columnview.data-table > listview > row { min-height: 26px; }
+columnview.data-table > listview > row > cell { padding: 2px 8px; }
+columnview.data-table .numeric { font-feature-settings: "tnum"; }
+columnview.data-table .dim { opacity: 0.65; }
+columnview.data-table .mono { font-family: monospace; font-size: 0.92em; }
+
+/* Cabeçalho de seção (Aplicativos / Segundo plano / Sistema) */
+.section-header { font-weight: bold; padding: 10px 8px 4px 8px; }
+.section-header .count { opacity: 0.6; font-weight: normal; }
+
+/* Intensidade de uso (como o Gerenciador de Tarefas do Windows) */
+.heat-1 { background-color: alpha(@warning_color, 0.10); }
+.heat-2 { background-color: alpha(@warning_color, 0.22); }
+.heat-3 { background-color: alpha(@warning_color, 0.38); }
+.heat-4 { background-color: alpha(@error_color, 0.35); }
+.heat-1, .heat-2, .heat-3, .heat-4 { border-radius: 3px; padding: 0 4px; }
+
+/* Gráficos: a cor vem da propriedade color do widget */
+.chart { color: @accent_color; }
+.chart.mem { color: #9141ac; }
+.chart.disk { color: #26a269; }
+.chart.net { color: #e66100; }
+.chart.temp { color: #e01b24; }
+.chart.mini { min-width: 64px; min-height: 40px; }
+/* gráficos por núcleo: encolhem até caber na janela */
+.chart.mini.core { min-width: 0; min-height: 16px; }
+
+/* Desempenho */
+.perf-title { font-size: 1.6em; font-weight: 300; }
+.perf-subtitle { opacity: 0.75; }
+.stat-caption { font-size: 0.85em; opacity: 0.65; }
+.stat-value { font-size: 1.25em; }
+.perf-list row { padding: 6px 4px; }
+.perf-list .resource-title { font-weight: bold; }
+.perf-list .resource-detail { font-size: 0.88em; opacity: 0.75; }
+
+/* Barra lateral */
+.sidebar-group { font-size: 0.8em; font-weight: bold; opacity: 0.55; padding: 12px 12px 4px 12px; }
+
+/* Avisos de proteção */
+.protected-list { color: @error_color; }
+.stats-card { padding: 12px 14px; }
+.stats-card-title { font-size: 0.8em; font-weight: bold; opacity: 0.55; }
+
+/* Lista de recursos do Desempenho: ~20% maior que o padrão */
+.perf-list row { padding: 9px 8px; }
+.perf-list .chart.mini { min-width: 78px; min-height: 50px; }
+.perf-list .resource-title { font-size: 1.08em; }
+.perf-list .resource-detail { font-size: 0.92em; }

@@ -1,0 +1,2 @@
+# Uma exceção por linha: <ID da vulnerabilidade/misconfiguration>  # motivo e data de revisão
+# Exemplo: DS-0002  # container roda como usuário não-root definido no compose (revisar em AAAA-MM)

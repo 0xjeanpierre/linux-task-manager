@@ -1,1 +1,87 @@
-# linux-task-manager
+# Linux Task Manager
+
+Gerenciador de tarefas e painel de controle para Linux, no espírito dos do Windows. É um app nativo (Rust + GTK 4 + libadwaita): sem servidor web, usa as bibliotecas que o sistema já tem e o `.deb` tem cerca de 750 KB.
+
+| Página | O que faz |
+|---|---|
+| **Processos** | Processos agrupados em Aplicativos / Segundo plano / Sistema, com CPU, memória, disco e threads. Finalizar tarefa (ou a árvore), forçar, pausar e mudar a prioridade. |
+| **Desempenho** | Gráficos de 60 s: CPU (total ou por núcleo), memória com swap e zram, cada disco, cada rede e temperatura por dispositivo. |
+| **Inicialização** | Programas que abrem com a sessão: ativar, desativar, restaurar o padrão e remover. |
+| **Serviços** | Serviços do systemd (do sistema e do usuário): iniciar, parar, reiniciar e escolher a inicialização automática ou manual. |
+| **Programas** | O que está instalado (APT, Flatpak e locais), com a coluna **Veio com o sistema** e desinstalação em lote protegida. |
+| **Sistema** | Computador, hardware, data da instalação, discos e atalhos para as configurações. |
+
+## Documentação
+
+| Documento | Para quem |
+|---|---|
+| [docs/manual.md](docs/manual.md) | Quem usa o app: cada página, ações, atalhos, preferências e perguntas comuns. |
+| [docs/descricao.md](docs/descricao.md) | Quem quer entender ou mexer no código: arquitetura, de onde vêm os dados, segurança e decisões. |
+
+## Instalar
+
+Linux Mint 22 / Ubuntu 24.04 ou mais novo (GTK 4.14 e libadwaita 1.5). Gere o pacote (veja abaixo) e instale:
+
+```bash
+cp app/target/debian/linux-task-manager_0.1.0-1_amd64.deb /tmp/ && sudo apt install --reinstall /tmp/linux-task-manager_0.1.0-1_amd64.deb
+```
+
+Abra pelo menu como **Linux Task Manager** ou pelo comando `linux-task-manager`. Para remover: `sudo apt remove linux-task-manager`.
+
+Copiar para `/tmp` evita o aviso `N: Download is performed unsandboxed as root…` do apt, que não consegue ler arquivos da sua pasta pessoal.
+
+## Compilar
+
+Requisitos, uma vez só:
+
+```bash
+sudo apt install libgtk-4-dev libadwaita-1-dev pkg-config build-essential
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh   # Rust
+cargo install cargo-deb                                           # para gerar o .deb
+```
+
+| Tarefa | Comando |
+|---|---|
+| Rodar a versão de desenvolvimento (abre ao lado da instalada) | `app/scripts/run-dev.sh` |
+| Abrir direto numa página | `CONTROL_PANEL_PAGE=services app/scripts/run-dev.sh` |
+| Testes e qualidade | `cd app && cargo test --workspace && cargo clippy --all-targets -- -D warnings && cargo fmt --check` |
+| Gerar o `.deb` (testes + build release + empacotamento) | `app/scripts/build-deb.sh` |
+
+### Atalhos via `Makefile`
+
+Você também pode usar o [Makefile](Makefile) na raiz do projeto (veja todos os alvos com `make help` e diagnostique o ambiente com `make doctor`):
+
+| Alvo | O que faz |
+|---|---|
+| `make help` / `make doctor` | Lista todos os alvos disponíveis / verifica toolchain, GTK 4 e ferramentas Linux |
+| `make run [PAGE=services]` | Executa o aplicativo em modo de desenvolvimento |
+| `make qa` | Executa `fmt-check`, `lint` (Clippy), `test` e `validate` (`.desktop`, AppStream, polkit, gresource) |
+| `make release && sudo make install` | Compila em release e instala seguindo o padrão FHS/Freedesktop (suporta `DESTDIR` e `PREFIX`) |
+| `make deb` / `make install-deb` | Gera o pacote `.deb` / gera e instala via `apt` |
+| `make dist` | Gera tarball FHS (`dist/*.tar.gz`) com checksum `.sha256` |
+| `make sec` | Executa os scans SAST/SCA (`make sonar` e `make trivy`) |
+
+O pacote sai em `app/target/debian/` e depende só de `libgtk-4-1`, `libadwaita-1-0` e `pkexec`. Ele substitui o pacote do nome antigo (`control-panel`), se estiver instalado.
+
+## Segurança em uma frase
+
+O app roda sempre como você. O que precisa de administrador pede a senha pelo polkit na hora da ação, e nada que veio com o sistema é removido sem você marcar isso explicitamente. Detalhes em [docs/descricao.md](docs/descricao.md#segurança).
+
+## Estrutura
+
+```
+app/
+├── crates/core/     lógica sem interface (leitura de /proc, /sys, dpkg, flatpak…), com testes
+├── crates/gui/      interface GTK 4 / libadwaita
+├── crates/helper/   linux-task-manager-helper (finalizar/repriorizar via pkexec)
+├── data/            CSS, ícones, .desktop, metainfo, política do polkit
+└── scripts/         run-dev.sh, build-deb.sh
+docs/                manual e descrição técnica
+```
+
+## Pendências antes de publicar
+
+- **ID do app:** `io.github.jpos.LinuxTaskManager` é provisório (está no `main.rs`, nos nomes de arquivo em `data/` e no `Cargo.toml`).
+- **Mantenedor do pacote:** `[package.metadata.deb]` usa `jpos <jpos@localhost>`; troque pelo seu nome e e-mail.
+- **Licença:** ainda não escolhida (faltam o campo `license` no `Cargo.toml` e o `project_license` no metainfo).
+- **Página do projeto:** falta a `<url type="homepage">` no metainfo.

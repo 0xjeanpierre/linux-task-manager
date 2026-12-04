@@ -1,0 +1,402 @@
+//! Janela principal: barra lateral (Gerenciador de tarefas / Painel de
+//! controle) + conteúdo da página escolhida.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::{gio, glib};
+
+use crate::pages::logs::LogsPage;
+use crate::pages::performance::PerformancePage;
+use crate::pages::processes::ProcessesPage;
+use crate::pages::programs::ProgramsPage;
+use crate::pages::services::ServicesPage;
+use crate::pages::startup::StartupPage;
+use crate::pages::system::SystemPage;
+use crate::pages::{Ctx, Page};
+use crate::settings::{Settings, Theme};
+use crate::tray::{self, Tray};
+use crate::{APP_NAME, sampler};
+
+fn apply_theme(theme: Theme) {
+    adw::StyleManager::default().set_color_scheme(match theme {
+        Theme::System => adw::ColorScheme::Default,
+        Theme::Light => adw::ColorScheme::ForceLight,
+        Theme::Dark => adw::ColorScheme::ForceDark,
+    });
+}
+
+fn install_actions(ctx: &Rc<Ctx>) {
+    let window = &ctx.window;
+    let theme = ctx.settings.borrow().theme;
+    let action = gio::SimpleAction::new_stateful("theme", Some(glib::VariantTy::STRING), &theme.id().to_variant());
+    let c = ctx.clone();
+    action.connect_activate(move |a, param| {
+        let Some(id) = param.and_then(|p| p.get::<String>()) else { return };
+        a.set_state(&id.to_variant());
+        let theme = Theme::from_id(&id);
+        apply_theme(theme);
+        let mut s = c.settings.borrow_mut();
+        s.theme = theme;
+        s.save();
+    });
+    window.add_action(&action);
+
+    let interval = ctx.settings.borrow().interval_ms.to_string();
+    let action = gio::SimpleAction::new_stateful("interval", Some(glib::VariantTy::STRING), &interval.to_variant());
+    let c = ctx.clone();
+    action.connect_activate(move |a, param| {
+        let Some(ms) = param.and_then(|p| p.get::<String>()).and_then(|s| s.parse::<u64>().ok()) else { return };
+        a.set_state(&ms.to_string().to_variant());
+        c.sampler.set_interval(ms);
+        let mut s = c.settings.borrow_mut();
+        s.interval_ms = ms;
+        s.save();
+    });
+    window.add_action(&action);
+
+    let action = gio::SimpleAction::new("about", None);
+    let w = window.clone();
+    action.connect_activate(move |_, _| {
+        adw::AboutDialog::builder()
+            .application_name(APP_NAME)
+            .application_icon(crate::APP_ID)
+            .version(env!("CARGO_PKG_VERSION"))
+            .comments("Gerenciador de tarefas e painel de controle para Linux, feito com GTK 4 e libadwaita.")
+            .build()
+            .present(Some(&w));
+    });
+    window.add_action(&action);
+}
+
+/// Linha da lateral; devolve também o texto, escondido no modo só ícones.
+fn sidebar_row(page: &dyn Page) -> (gtk::ListBoxRow, gtk::Box, gtk::Label) {
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    content.append(&gtk::Image::from_icon_name(page.icon()));
+    let label = gtk::Label::builder().label(page.title()).xalign(0.0).build();
+    content.append(&label);
+    let row = gtk::ListBoxRow::builder().child(&content).tooltip_text(page.title()).build();
+    (row, content, label)
+}
+
+/// Largura da lateral recolhida (só ícones).
+const RAIL_WIDTH: i32 = 56;
+/// Largura mínima da lateral completa.
+const FULL_WIDTH: i32 = 200;
+
+pub fn activate(app: &adw::Application) {
+    if let Some(w) = app.active_window() {
+        w.present();
+        return;
+    }
+    let settings = Rc::new(RefCell::new(Settings::load()));
+    apply_theme(settings.borrow().theme);
+    let (sampler, rx) = sampler::spawn(settings.borrow().interval_ms);
+
+    let (width, height, maximized) = {
+        let s = settings.borrow();
+        (s.width, s.height, s.maximized)
+    };
+    let window = adw::ApplicationWindow::builder()
+        .application(app)
+        .title(APP_NAME)
+        .default_width(width)
+        .default_height(height)
+        .width_request(360)
+        .height_request(400)
+        .build();
+    if maximized {
+        window.maximize();
+    }
+    let toasts = adw::ToastOverlay::new();
+    let ctx = Rc::new(Ctx {
+        window: window.clone(),
+        toasts: toasts.clone(),
+        settings,
+        sampler,
+        current: RefCell::new(""),
+        tray_feed: RefCell::default(),
+    });
+    let tray_icon: Rc<RefCell<Option<Tray>>> = Rc::default();
+    install_actions(&ctx);
+
+    let pages: Vec<Rc<dyn Page>> = vec![
+        Rc::new(ProcessesPage::new(ctx.clone())),
+        Rc::new(PerformancePage::new(ctx.clone())),
+        Rc::new(StartupPage::new(ctx.clone())),
+        Rc::new(ServicesPage::new(ctx.clone())),
+        Rc::new(LogsPage::new(ctx.clone())),
+        Rc::new(ProgramsPage::new(ctx.clone())),
+        Rc::new(SystemPage::new(ctx.clone())),
+    ];
+
+    // Barra lateral
+    let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::Browse).build();
+    list.add_css_class("navigation-sidebar");
+    let mut row_parts = Vec::new();
+    for p in &pages {
+        let (row, content, label) = sidebar_row(p.as_ref());
+        list.append(&row);
+        row_parts.push((content, label));
+    }
+    // lateral recolhida = faixa só com ícones (fora do modo estreito)
+    let rail = Rc::new(Cell::new(false));
+    let r = rail.clone();
+    list.set_header_func(move |row, _| {
+        if r.get() {
+            // grupos viram um separador entre os ícones
+            let sep = (row.index() == 5).then(|| gtk::Separator::new(gtk::Orientation::Horizontal));
+            if let Some(s) = &sep {
+                s.set_margin_top(6);
+                s.set_margin_bottom(6);
+            }
+            row.set_header(sep.as_ref());
+            return;
+        }
+        let title = match row.index() {
+            0 => Some("Gerenciador de tarefas"),
+            5 => Some("Painel de controle"),
+            _ => None,
+        };
+        row.set_header(
+            title
+                .map(|t| {
+                    let l = gtk::Label::builder().label(t).xalign(0.0).build();
+                    l.add_css_class("sidebar-group");
+                    l
+                })
+                .as_ref(),
+        );
+    });
+    let sidebar_view = adw::ToolbarView::new();
+    let sidebar_header = adw::HeaderBar::new();
+    // três barras na lateral (no modo estreito ficam no cabeçalho da página)
+    let start_toggle = crate::widgets::header::sidebar_toggle();
+    sidebar_header.pack_start(&start_toggle);
+    // só ícones: o botão vai para o centro, alinhado com os ícones
+    let rail_toggle = crate::widgets::header::sidebar_toggle();
+    sidebar_view.add_top_bar(&sidebar_header);
+    sidebar_view.set_content(Some(&gtk::ScrolledWindow::builder().child(&list).hscrollbar_policy(gtk::PolicyType::Never).build()));
+    sidebar_view.set_width_request(200);
+
+    // As páginas ficam numa NavigationView (são NavigationPage); a lateral
+    // é recolhível pelo botão de três barras.
+    let content = adw::NavigationView::new();
+    content.add(&pages[0].nav());
+    let split = adw::OverlaySplitView::builder()
+        .sidebar(&sidebar_view)
+        .content(&content)
+        .min_sidebar_width(200.0)
+        .max_sidebar_width(240.0)
+        .show_sidebar(true)
+        .build();
+
+    // Botão de três barras (win.sidebar, bool): na janela larga alterna
+    // lateral completa ↔ só ícones (salvo); na estreita mostra/esconde a
+    // lateral sobreposta.
+    let expanded = Rc::new(Cell::new(ctx.settings.borrow().sidebar));
+    let action = gio::SimpleAction::new_stateful("sidebar", None, &expanded.get().to_variant());
+    let apply: Rc<dyn Fn()> = {
+        let (split, view, header, list, rail, expanded, action, win, content) = (
+            split.clone(),
+            sidebar_view.clone(),
+            sidebar_header.clone(),
+            list.clone(),
+            rail.clone(),
+            expanded.clone(),
+            action.clone(),
+            window.clone(),
+            content.clone(),
+        );
+        Rc::new(move || {
+            let narrow = split.is_collapsed();
+            // sem espaço para lateral completa + página: fica só com ícones
+            // (senão o conteúdo é empurrado para fora da janela)
+            let (page_min, _, _, _) = content.measure(gtk::Orientation::Horizontal, -1);
+            let width = if win.width() > 0 { win.width() } else { win.default_width() };
+            let fits = width >= page_min + FULL_WIDTH;
+            let is_rail = !narrow && (!expanded.get() || !fits);
+            rail.set(is_rail);
+            for (content, label) in &row_parts {
+                label.set_visible(!is_rail);
+                content.set_halign(if is_rail { gtk::Align::Center } else { gtk::Align::Fill });
+            }
+            start_toggle.set_visible(!is_rail);
+            header.set_title_widget(if is_rail { Some(&rail_toggle) } else { None });
+            crate::widgets::header::set_page_toggles_visible(narrow);
+            let (min, max) = if is_rail { (RAIL_WIDTH, RAIL_WIDTH) } else { (FULL_WIDTH, 240) };
+            view.set_width_request(min);
+            split.set_min_sidebar_width(f64::from(min));
+            split.set_max_sidebar_width(f64::from(max));
+            list.invalidate_headers();
+            if !narrow {
+                split.set_show_sidebar(true);
+            }
+            let state = if narrow { split.shows_sidebar() } else { expanded.get() };
+            action.set_state(&state.to_variant());
+        })
+    };
+    let (c, s, e, ap) = (ctx.clone(), split.clone(), expanded.clone(), apply.clone());
+    action.connect_change_state(move |_, value| {
+        let want = value.and_then(|v| v.get::<bool>()).unwrap_or(true);
+        if s.is_collapsed() {
+            s.set_show_sidebar(want);
+        } else {
+            e.set(want);
+            let mut st = c.settings.borrow_mut();
+            st.sidebar = want;
+            st.save();
+        }
+        ap();
+    });
+    window.add_action(&action);
+    let ap = apply.clone();
+    split.connect_collapsed_notify(move |s| {
+        if s.is_collapsed() {
+            s.set_show_sidebar(false);
+        }
+        ap();
+    });
+    let ap = apply.clone();
+    split.connect_show_sidebar_notify(move |_| ap());
+    apply();
+    // Testes (tests/layout.sh): imprime largura da página vs. mínima dela
+    if std::env::var_os("CONTROL_PANEL_LAYOUT_CHECK").is_some() {
+        let (c, w, s) = (content.clone(), window.clone(), split.clone());
+        glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
+            let (min, _, _, _) = c.measure(gtk::Orientation::Horizontal, -1);
+            println!(
+                "layout content={} min={} window={} sidebar={}",
+                c.width(),
+                min,
+                w.width(),
+                if s.is_collapsed() { "overlay" } else if s.min_sidebar_width() <= f64::from(RAIL_WIDTH) { "rail" } else { "full" }
+            );
+        });
+    }
+    // redimensionar a janela pode abrir/recolher a lateral automaticamente
+    for prop in ["default-width", "maximized", "fullscreened"] {
+        let ap = apply.clone();
+        window.connect_notify_local(Some(prop), move |_, _| {
+            let ap = ap.clone();
+            glib::idle_add_local_once(move || ap());
+        });
+    }
+    let ap_page = apply.clone();
+    let (c, p, s, nv) = (ctx.clone(), pages.clone(), split.clone(), content.clone());
+    list.connect_row_selected(move |_, row| {
+        let Some(row) = row else { return };
+        let Some(page) = p.get(row.index().max(0) as usize) else { return };
+        c.current.replace(page.id());
+        let nav = page.nav();
+        if nv.visible_page().as_ref() != Some(&nav) {
+            nv.replace(&[nav]);
+        }
+        if s.is_collapsed() {
+            s.set_show_sidebar(false);
+        }
+        page.shown();
+        let ap = ap_page.clone();
+        glib::idle_add_local_once(move || ap());
+        let mut st = c.settings.borrow_mut();
+        if st.page != page.id() {
+            st.page = page.id().to_string();
+            st.save();
+        }
+    });
+    // CONTROL_PANEL_PAGE=<id> abre direto numa página (testes)
+    let start = std::env::var("CONTROL_PANEL_PAGE").unwrap_or_else(|_| ctx.settings.borrow().page.clone());
+    let index = pages.iter().position(|p| p.id() == start).unwrap_or(0);
+    list.select_row(list.row_at_index(index as i32).as_ref());
+
+    toasts.set_child(Some(&split));
+    window.set_content(Some(&toasts));
+    let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+        adw::BreakpointConditionLengthType::MaxWidth,
+        700.0,
+        adw::LengthUnit::Sp,
+    ));
+    bp.add_setter(&split, "collapsed", Some(&true.to_value()));
+    window.add_breakpoint(bp);
+
+    // Amostras do /proc → páginas
+    let (p, c, icon) = (pages.clone(), ctx.clone(), tray_icon.clone());
+    glib::spawn_future_local(async move {
+        while let Ok(snap) = rx.recv().await {
+            for page in &p {
+                page.on_snapshot(&snap);
+            }
+            if let (Some(t), Some(feed)) = (icon.borrow().as_ref(), c.tray_feed.borrow().clone()) {
+                t.set_feed(feed);
+            }
+        }
+    });
+
+    // Bandeja do sistema: com a opção ligada, fechar só esconde a janela
+    let (tray_tx, tray_rx) = async_channel::unbounded::<tray::Cmd>();
+    let quitting = Rc::new(std::cell::Cell::new(false));
+    // Ctrl+Q: encerra de verdade (ignora "Fechar para a bandeja")
+    let quit = gio::SimpleAction::new("quit", None);
+    let (w, q) = (window.clone(), quitting.clone());
+    quit.connect_activate(move |_, _| {
+        q.set(true);
+        w.close();
+    });
+    window.add_action(&quit);
+    app.set_accels_for_action("win.quit", &["<Control>q"]);
+    // O ícone fica na bandeja sempre; a opção só decide o que o X faz
+    match Tray::spawn(tray_tx.clone()) {
+        Ok(t) => {
+            tray_icon.replace(Some(t));
+        }
+        Err(e) => eprintln!("bandeja do sistema indisponível: {e}"),
+    }
+    let enabled = ctx.settings.borrow().tray;
+    let action = gio::SimpleAction::new_stateful("tray", None, &enabled.to_variant());
+    let (c, icon) = (ctx.clone(), tray_icon.clone());
+    action.connect_change_state(move |a, value| {
+        let on = value.and_then(|v| v.get::<bool>()).unwrap_or(false);
+        if on && icon.borrow().is_none() {
+            c.toasts.add_toast(adw::Toast::new("Bandeja do sistema indisponível nesta sessão"));
+            return;
+        }
+        a.set_state(&on.to_variant());
+        let mut s = c.settings.borrow_mut();
+        s.tray = on;
+        s.save();
+    });
+    window.add_action(&action);
+    let (w, q) = (window.clone(), quitting.clone());
+    glib::spawn_future_local(async move {
+        while let Ok(cmd) = tray_rx.recv().await {
+            match cmd {
+                tray::Cmd::Show => w.present(),
+                tray::Cmd::Quit => {
+                    q.set(true);
+                    w.close();
+                }
+            }
+        }
+    });
+
+    let c = ctx.clone();
+    window.connect_close_request(move |w| {
+        let mut s = c.settings.borrow_mut();
+        s.maximized = w.is_maximized();
+        if !s.maximized {
+            s.width = w.default_width();
+            s.height = w.default_height();
+        }
+        s.save();
+        let to_tray = s.tray && tray_icon.borrow().is_some();
+        drop(s);
+        if to_tray && !quitting.get() {
+            w.set_visible(false);
+            return glib::Propagation::Stop;
+        }
+        tray_icon.replace(None);
+        glib::Propagation::Proceed
+    });
+    window.present();
+}

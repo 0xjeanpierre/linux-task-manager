@@ -1,0 +1,15 @@
+# build do Rust
+app/target/
+
+# SonarQube
+.scannerwork/
+sast-sca/sonarqube/.env
+sast-sca/coverage/
+# Trivy Security Testing Reports & Cache
+sast-sca/trivy/reports/*.json
+sast-sca/trivy/reports/*.txt
+sast-sca/trivy/reports/*.html
+.trivy/
+
+# Release artifacts
+dist/

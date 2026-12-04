@@ -1,0 +1,9 @@
+[package]
+name = "linux-task-manager-helper"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Operações privilegiadas do Linux Task Manager (executado via pkexec)"
+
+[dependencies]
+libc = "0.2"

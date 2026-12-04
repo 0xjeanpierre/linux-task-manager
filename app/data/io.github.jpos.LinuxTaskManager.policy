@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Linux Task Manager</vendor>
+  <icon_name>io.github.jpos.LinuxTaskManager</icon_name>
+
+  <!-- Só o helper, com uma lista fechada de operações (kill/renice).
+       Serviços e pacotes usam as ações do próprio systemd e PackageKit. -->
+  <action id="io.github.jpos.LinuxTaskManager.helper">
+    <description>Manage processes of other users</description>
+    <description xml:lang="pt_BR">Gerenciar processos de outros usuários</description>
+    <message>Authentication is required to end or change the priority of a process that belongs to another user</message>
+    <message xml:lang="pt_BR">É preciso autenticar para finalizar ou mudar a prioridade de um processo de outro usuário</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/linux-task-manager/linux-task-manager-helper</annotate>
+  </action>
+</policyconfig>

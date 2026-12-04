@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Linux Task Manager
+Name[en]=Linux Task Manager
+GenericName=Gerenciador de tarefas
+GenericName[en]=Task Manager
+Comment=Processos, desempenho, inicialização, serviços, programas e informações do sistema
+Comment[en]=Processes, performance, startup apps, services, installed programs and system information
+Exec=linux-task-manager
+Icon=io.github.jpos.LinuxTaskManager
+Terminal=false
+Categories=GTK;System;Monitor;
+Keywords=processos;tarefas;desempenho;memória;cpu;serviços;systemd;inicialização;programas;desinstalar;task;manager;process;monitor;services;startup;uninstall;
+StartupNotify=true
+StartupWMClass=linux-task-manager

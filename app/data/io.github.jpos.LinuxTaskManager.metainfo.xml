@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.jpos.LinuxTaskManager</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <name>Linux Task Manager</name>
+  <name xml:lang="en">Linux Task Manager</name>
+  <summary>Gerenciador de tarefas e painel de controle para Linux</summary>
+  <summary xml:lang="en">Task manager and control panel for Linux</summary>
+  <description>
+    <p>
+      Reúne em um só lugar o que o Gerenciador de Tarefas e o Linux Task Manager do Windows fazem:
+    </p>
+    <ul>
+      <li>Processos agrupados por aplicativo, com CPU, memória e disco, finalizar tarefa e prioridade</li>
+      <li>Gráficos de desempenho de CPU, memória, discos e rede</li>
+      <li>Programas que abrem com a sessão, para ativar ou desativar</li>
+      <li>Serviços do systemd: iniciar, parar, reiniciar e tipo de inicialização</li>
+      <li>Programas instalados (APT, Flatpak e locais), com desinstalação que protege o que veio com o sistema</li>
+      <li>Informações do sistema e atalhos para as configurações</li>
+    </ul>
+  </description>
+  <developer id="io.github.jpos">
+    <name>jpos</name>
+  </developer>
+  <launchable type="desktop-id">io.github.jpos.LinuxTaskManager.desktop</launchable>
+  <provides>
+    <binary>linux-task-manager</binary>
+  </provides>
+  <categories>
+    <category>System</category>
+    <category>Monitor</category>
+  </categories>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-03"/>
+  </releases>
+</component>

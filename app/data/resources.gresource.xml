@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- O prefixo é o caminho do ID do app: o libadwaita carrega sozinho o
+     style.css e os ícones de <prefixo>/icons. -->
+<gresources>
+  <gresource prefix="/io/github/jpos/LinuxTaskManager">
+    <file>style.css</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cp-processes-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cp-performance-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cp-startup-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cp-services-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cp-programs-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cp-system-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cp-logs-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cp-bulb-on-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/apps/io.github.jpos.LinuxTaskManager.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cp-bulb-off-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cp-columns-symbolic.svg</file>
+  </gresource>
+</gresources>
