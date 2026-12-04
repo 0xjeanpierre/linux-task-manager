@@ -1,5 +1,13 @@
 # Linux Task Manager
 
+Instale (ou atualize) com um comando:
+
+```bash
+curl -sS https://raw.githubusercontent.com/0xjeanpierre/linux-task-manager/main/setup.sh | bash
+```
+
+Precisa de Ubuntu 24.04 / Linux Mint 22 ou mais novo. O script instala as dependências e o Rust (se faltar), compila o app, instala o `.deb` e pede a senha (sudo) quando precisa. Para atualizar, rode o mesmo comando de novo.
+
 Gerenciador de tarefas e painel de controle para Linux, no espírito dos do Windows. É um app nativo (Rust + GTK 4 + libadwaita): sem servidor web, usa as bibliotecas que o sistema já tem e o `.deb` tem cerca de 750 KB.
 
 | Página | O que faz |
