@@ -41,7 +41,7 @@ Ou, com o repositório clonado, veja [Compilar](#compilar).
 | Página | O que faz |
 |---|---|
 | **Processos** | Processos agrupados em Aplicativos / Segundo plano / Sistema, com CPU, memória, disco e threads. Finalizar tarefa (ou a árvore), forçar, pausar e mudar a prioridade. |
-| **Desempenho** | Gráficos de 60 s: CPU (total ou por núcleo), memória com swap e zram, cada disco, cada rede e temperatura por dispositivo. |
+| **Desempenho** | Gráficos de 60 s: CPU (total ou por núcleo), memória com swap e zram, cada disco (com SMART), cada rede, GPU e temperatura por dispositivo. |
 | **Inicialização** | Programas que abrem com a sessão: ativar, desativar, restaurar o padrão e remover. |
 | **Serviços** | Serviços do systemd (do sistema e do usuário): iniciar, parar, reiniciar e escolher a inicialização automática ou manual. |
 | **Programas** | O que está instalado (APT, Flatpak e locais), com a coluna **Veio com o sistema** e desinstalação em lote protegida. |
@@ -66,13 +66,17 @@ Gráficos dos últimos 60 segundos para cada recurso. À esquerda, a lista com m
 
 ![Desempenho: Memória](docs/img/perf-mem.png)
 
-**Discos** — atividade, leitura e gravação de cada disco.
+**Discos** — atividade, leitura e gravação de cada disco, com dados do SMART sem pedir senha: número de série, firmware, modo de transferência (SATA/600, PCIe 3.0 x4, USB), horas ligado e vezes ligado.
 
 ![Desempenho: Disco](docs/img/perf-disk.png)
 
 **Rede** — recebimento (linha) e envio (tracejado) de cada interface.
 
 ![Desempenho: Rede](docs/img/perf-net.png)
+
+**GPU** — uso, frequência atual e máxima, driver e ID PCI de cada placa de vídeo (Intel e AMD pelo próprio sistema; NVIDIA pelo `nvidia-smi`). Na Intel, o uso é o tempo em que a GPU fica fora do repouso.
+
+![Desempenho: GPU](docs/img/perf-gpu.png)
 
 **Temperatura** — um gráfico por dispositivo (CPU, SSD, placa), com cada sensor e a temperatura crítica.
 
