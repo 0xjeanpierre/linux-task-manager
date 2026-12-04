@@ -95,13 +95,19 @@ fn install_actions(ctx: &Rc<Ctx>) {
     let action = gio::SimpleAction::new("about", None);
     let w = window.clone();
     action.connect_activate(move |_, _| {
-        adw::AboutDialog::builder()
+        let about = adw::AboutDialog::builder()
             .application_name(APP_NAME)
             .application_icon(crate::APP_ID)
             .version(env!("CARGO_PKG_VERSION"))
             .comments(t!("Gerenciador de tarefas e painel de controle para Linux, feito com GTK 4 e libadwaita.", "Task manager and control panel for Linux, built with GTK 4 and libadwaita."))
-            .build()
-            .present(Some(&w));
+            .developer_name("Jean Pierre")
+            .developers(["Jean Pierre https://github.com/0xjeanpierre"])
+            .website("https://github.com/0xjeanpierre/linux-task-manager")
+            .issue_url("https://github.com/0xjeanpierre/linux-task-manager/issues")
+            .build();
+        about.add_link(t!("GitHub do autor", "Author's GitHub"), "https://github.com/0xjeanpierre");
+        about.add_link(t!("Projeto no GitHub", "Project on GitHub"), "https://github.com/0xjeanpierre/linux-task-manager");
+        about.present(Some(&w));
     });
     window.add_action(&action);
 }

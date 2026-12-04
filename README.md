@@ -1,14 +1,42 @@
 # Linux Task Manager
 
-Instale (ou atualize) com um comando:
+Gerenciador de tarefas e painel de controle para Linux, no espírito dos do Windows. É um app nativo (Rust + GTK 4 + libadwaita): sem servidor web e usando as bibliotecas que o sistema já tem.
+
+## Instalação
+
+Precisa de Ubuntu 24.04 / Linux Mint 22 ou mais novo (GTK 4.14 e libadwaita 1.5). O script pede a senha (sudo) para instalar. Para atualizar, rode o mesmo comando de novo; para remover, `sudo apt remove linux-task-manager`.
+
+### Opção 1: pacote pronto (recomendado)
+
+Baixa o `.deb` deste repositório, confere o SHA-256 e instala:
 
 ```bash
 curl -sS https://raw.githubusercontent.com/0xjeanpierre/linux-task-manager/main/setup.sh | bash
 ```
 
-Precisa de Ubuntu 24.04 / Linux Mint 22 ou mais novo. O script instala as dependências e o Rust (se faltar), compila o app, instala o `.deb` e pede a senha (sudo) quando precisa. Para atualizar, rode o mesmo comando de novo.
+<!-- deb:begin -->
+| Pacote | Versão | Tamanho |
+|---|---|---|
+| [`linux-task-manager_0.1.0-1_amd64.deb`](https://raw.githubusercontent.com/0xjeanpierre/linux-task-manager/main/packages/linux-task-manager_0.1.0-1_amd64.deb) | 0.1.0-1 | 1,4M |
 
-Gerenciador de tarefas e painel de controle para Linux, no espírito dos do Windows. É um app nativo (Rust + GTK 4 + libadwaita): sem servidor web, usa as bibliotecas que o sistema já tem e o `.deb` tem cerca de 750 KB.
+| Hash | Valor |
+|---|---|
+| MD5 | `981f06c1817a46209d01692d2b07451e` |
+| SHA-1 | `19dc2ebfc0155af2475564d092a048508706c2ed` |
+| SHA-256 | `3d529904c03c552b0329d7c00ccdfe39707682460e8f33efc0a39a08398f31bd` |
+<!-- deb:end -->
+
+Para baixar e conferir à mão, baixe o arquivo pelo link da tabela e compare a saída de `sha256sum linux-task-manager_*.deb` (ou `md5sum` / `sha1sum`) com a tabela. Depois instale com `sudo apt install ./linux-task-manager_*.deb`.
+
+### Opção 2: compilar do código-fonte
+
+Instala as dependências de compilação e o Rust (se faltar), baixa o código, compila e instala:
+
+```bash
+curl -sS https://raw.githubusercontent.com/0xjeanpierre/linux-task-manager/main/setup.sh | bash -s -- --source
+```
+
+Ou, com o repositório clonado, veja [Compilar](#compilar).
 
 | Página | O que faz |
 |---|---|
@@ -88,17 +116,15 @@ Computador, sistema, kernel, hardware, memória, data da instalação e discos.
 | [docs/manual.md](docs/manual.md) | Quem usa o app: cada página, ações, atalhos, preferências e perguntas comuns. |
 | [docs/descricao.md](docs/descricao.md) | Quem quer entender ou mexer no código: arquitetura, de onde vêm os dados, segurança e decisões. |
 
-## Instalar
+## Instalar um pacote gerado aqui
 
-Linux Mint 22 / Ubuntu 24.04 ou mais novo (GTK 4.14 e libadwaita 1.5). Gere o pacote (veja abaixo) e instale:
+Depois de gerar o `.deb` (veja [Compilar](#compilar)), instale com caminhos absolutos:
 
 ```bash
-cp app/target/debian/linux-task-manager_0.1.0-1_amd64.deb /tmp/ && sudo apt install --reinstall /tmp/linux-task-manager_0.1.0-1_amd64.deb
+cp /caminho/do/projeto/app/target/debian/linux-task-manager_*.deb /tmp/ && sudo apt install --reinstall /tmp/linux-task-manager_*.deb
 ```
 
-Abra pelo menu como **Linux Task Manager** ou pelo comando `linux-task-manager`. Para remover: `sudo apt remove linux-task-manager`.
-
-Copiar para `/tmp` evita o aviso `N: Download is performed unsandboxed as root…` do apt, que não consegue ler arquivos da sua pasta pessoal.
+Copiar para `/tmp` evita o aviso `N: Download is performed unsandboxed as root…` do apt, que não consegue ler arquivos da sua pasta pessoal. Para publicar um pacote novo no repositório (atualiza `packages/` e a tabela de hashes acima): `app/scripts/release.sh`.
 
 ## Compilar
 
