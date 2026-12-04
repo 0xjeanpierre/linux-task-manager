@@ -21,9 +21,9 @@ curl -sS https://raw.githubusercontent.com/0xjeanpierre/linux-task-manager/main/
 
 | Hash | Valor |
 |---|---|
-| MD5 | `981f06c1817a46209d01692d2b07451e` |
-| SHA-1 | `19dc2ebfc0155af2475564d092a048508706c2ed` |
-| SHA-256 | `3d529904c03c552b0329d7c00ccdfe39707682460e8f33efc0a39a08398f31bd` |
+| MD5 | `68df7aad8744b5e644de5573290d7379` |
+| SHA-1 | `f01ed0afcb7d535273916f9a716b6d133d91c510` |
+| SHA-256 | `cff602e523a70b80397a056cee13bb0c8ebdc5a2c9a8f05ae477359e998ba4cd` |
 <!-- deb:end -->
 
 Para baixar e conferir à mão, baixe o arquivo pelo link da tabela e compare a saída de `sha256sum linux-task-manager_*.deb` (ou `md5sum` / `sha1sum`) com a tabela. Depois instale com `sudo apt install ./linux-task-manager_*.deb`.

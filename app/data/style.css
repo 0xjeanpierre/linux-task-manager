@@ -25,6 +25,7 @@ columnview.data-table .mono { font-family: monospace; font-size: 0.92em; }
 .chart.disk { color: #26a269; }
 .chart.net { color: #e66100; }
 .chart.temp { color: #e01b24; }
+.chart.gpu { color: #2190a4; }
 .chart.mini { min-width: 64px; min-height: 40px; }
 /* gráficos por núcleo: encolhem até caber na janela */
 .chart.mini.core { min-width: 0; min-height: 16px; }

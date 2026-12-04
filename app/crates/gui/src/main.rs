@@ -10,6 +10,7 @@ mod pkgkit;
 mod privileged;
 mod sampler;
 mod settings;
+mod smart;
 mod systemd;
 mod tray;
 mod widgets;

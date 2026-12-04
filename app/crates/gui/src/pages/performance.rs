@@ -26,6 +26,8 @@ enum Kind {
     Mem,
     Disk(String),
     Net(String),
+    /// Placa de vídeo (cardN).
+    Gpu(String),
     /// Temperaturas; o número é a quantidade de chips (séries do gráfico).
     Temp(usize),
 }
@@ -37,6 +39,7 @@ impl Kind {
             Kind::Mem => "mem",
             Kind::Disk(_) => "disk",
             Kind::Net(_) => "net",
+            Kind::Gpu(_) => "gpu",
             Kind::Temp(_) => "temp",
         }
     }
@@ -46,6 +49,7 @@ impl Kind {
         match self {
             Kind::Disk(n) => format!("disk:{n}"),
             Kind::Net(n) => format!("net:{n}"),
+            Kind::Gpu(n) => format!("gpu:{n}"),
             k => k.css().into(),
         }
     }
@@ -101,6 +105,8 @@ struct Inner {
     cpu_info: CpuInfo,
     max_mhz: Option<u32>,
     mounts: RefCell<HashMap<String, Vec<String>>>,
+    /// SMART de cada disco (UDisks2), relido no máximo a cada minuto.
+    smart: RefCell<HashMap<String, (std::time::Instant, Option<crate::smart::Smart>)>>,
     addrs: RefCell<HashMap<String, Vec<IpAddr>>>,
     count: Cell<u64>,
     last: RefCell<Option<Arc<Snapshot>>>,
@@ -243,6 +249,7 @@ impl PerformancePage {
             max_mhz: cpu::max_freq_mhz(&host),
             cpu_info,
             mounts: RefCell::new(disk::mounts_by_disk(&host, &system::read_disks(&host))),
+            smart: RefCell::default(),
             addrs: RefCell::new(net::addresses()),
             count: Cell::new(0),
             last: RefCell::default(),
@@ -334,6 +341,7 @@ impl Inner {
         let mut wanted = vec![Kind::Cpu, Kind::Mem];
         wanted.extend(snap.disks.iter().map(|d| Kind::Disk(d.device.name.clone())));
         wanted.extend(snap.nets.iter().map(|n| Kind::Net(n.iface.name.clone())));
+        wanted.extend(snap.gpus.iter().map(|g| Kind::Gpu(g.card.clone())));
         if !snap.temps.is_empty() {
             wanted.push(Kind::Temp(snap.temps.len()));
         }
@@ -564,6 +572,13 @@ impl Inner {
                         format::net_rate(nt.rx_bps)
                     ));
                 }
+                Kind::Gpu(card) => {
+                    let Some(g) = snap.gpus.iter().find(|g| &g.card == card) else { continue };
+                    r.hist.borrow_mut().push(&[f64::from(g.busy.unwrap_or(0.0))]);
+                    r.title.set_label(&gpu_title(snap, card));
+                    let busy = g.busy.map(|b| format::percent(f64::from(b))).unwrap_or_else(|| "—".into());
+                    r.detail.set_label(&format!("{}\n{busy}", g.name));
+                }
                 Kind::Temp(_) => {
                     let mains: Vec<f64> = snap.temps.iter().map(|c| c.main).collect();
                     r.hist.borrow_mut().push(&mains);
@@ -602,6 +617,7 @@ impl Inner {
                 let rx = snap.nets.iter().find(|x| &x.iface.name == n).map(|x| x.rx_bps).unwrap_or(0.0);
                 tf!("Rede {n} ↓ {}", "Network {n} ↓ {}", format::net_rate(rx))
             }
+            Kind::Gpu(card) => format!("{} {}", gpu_title(snap, card), format::percent(now)),
             Kind::Temp(_) => snap.temps.first().map(|c| format!("{} {}", c.title, celsius(c.main))).unwrap_or_default(),
         };
         let max = if matches!(r.kind, Kind::Temp(_)) { 100.0 } else { h.scale() };
@@ -646,6 +662,19 @@ impl Inner {
         for t in self.temps.borrow().iter() {
             t.chart.redraw();
         }
+    }
+
+    /// SMART do disco, do cache (D-Bus no máximo uma vez por minuto).
+    fn smart_of(&self, name: &str) -> Option<crate::smart::Smart> {
+        let fresh = |t: &std::time::Instant| t.elapsed() < std::time::Duration::from_secs(60);
+        if let Some((t, s)) = self.smart.borrow().get(name)
+            && fresh(t)
+        {
+            return s.clone();
+        }
+        let s = crate::smart::read(name);
+        self.smart.borrow_mut().insert(name.to_string(), (std::time::Instant::now(), s.clone()));
+        s
     }
 
     fn rebuild_details(&self, live: &[&str], facts: &[&str]) {
@@ -793,6 +822,7 @@ impl Inner {
                     }
                 });
                 let mounts = self.mounts.borrow().get(name).map(|m| m.join(", ")).filter(|m| !m.is_empty()).unwrap_or_else(na);
+                let smart = self.smart_of(name);
                 (
                     self.disk_title(disk_index, name),
                     dev.as_ref().and_then(|d| d.model.clone()).unwrap_or_default(),
@@ -808,6 +838,11 @@ impl Inner {
                         (t!("Tipo:", "Type:"), kind.into()),
                         (t!("Dispositivo:", "Device:"), format!("/dev/{name}")),
                         (t!("Montagens:", "Mount points:"), mounts),
+                        (t!("Nº de série:", "Serial number:"), smart.as_ref().and_then(|s| s.serial.clone()).unwrap_or_else(na)),
+                        ("Firmware:", smart.as_ref().and_then(|s| s.firmware.clone()).unwrap_or_else(na)),
+                        (t!("Modo de transferência:", "Transfer mode:"), smart.as_ref().and_then(|s| s.transfer_mode.clone()).unwrap_or_else(na)),
+                        (t!("Horas ligado:", "Power-on hours:"), smart.as_ref().and_then(|s| s.power_on_hours).map(power_on).unwrap_or_else(na)),
+                        (t!("Vezes ligado:", "Power-on count:"), smart.as_ref().and_then(|s| s.power_cycles).map(|n| format::thousands(n as usize)).unwrap_or_else(na)),
                     ],
                 )
             }
@@ -831,6 +866,30 @@ impl Inner {
                         (t!("Velocidade do link:", "Link speed:"), n.and_then(|n| n.iface.speed_mbps).map(|s| format!("{s} Mbps")).unwrap_or_else(na)),
                         (t!("Endereço IPv4:", "IPv4 address:"), join(v4)),
                         (t!("Endereço IPv6:", "IPv6 address:"), join(v6)),
+                    ],
+                )
+            }
+            Kind::Gpu(card) => {
+                let g = snap.gpus.iter().find(|g| &g.card == card);
+                let mhz = |v: Option<u32>| v.map(|f| tf!("{} MHz", "{} MHz", f)).unwrap_or_else(na);
+                let mut live = vec![
+                    (t!("Utilização", "Utilization"), g.and_then(|g| g.busy).map(|b| format::percent(f64::from(b))).unwrap_or_else(na)),
+                    (t!("Frequência", "Frequency"), mhz(g.and_then(|g| g.freq_mhz))),
+                ];
+                if let Some((used, total)) = g.and_then(|g| Some((g.vram_used?, g.vram_total?))) {
+                    live.push((t!("Memória dedicada", "Dedicated memory"), tf!("{} de {}", "{} of {}", format::bytes(used), format::bytes(total))));
+                }
+                (
+                    gpu_title(snap, card),
+                    g.map(|g| g.name.clone()).unwrap_or_default(),
+                    t!("% de utilização", "% utilization"),
+                    "100%".into(),
+                    live,
+                    vec![
+                        (t!("Frequência máxima:", "Maximum frequency:"), mhz(g.and_then(|g| g.max_freq_mhz))),
+                        ("Driver:", g.map(|g| g.driver.clone()).filter(|d| !d.is_empty()).unwrap_or_else(na)),
+                        (t!("ID PCI:", "PCI ID:"), g.map(|g| g.pci_id.clone()).unwrap_or_else(na)),
+                        (t!("Dispositivo:", "Device:"), format!("/sys/class/drm/{card}")),
                     ],
                 )
             }
@@ -903,6 +962,25 @@ fn grid_columns(n: usize) -> usize {
     (root..=n.min(8)).find(|d| n.is_multiple_of(*d)).unwrap_or(root)
 }
 
+/// Horas ligado: "5.390 h (224 dias)".
+fn power_on(hours: u64) -> String {
+    let h = format::thousands(hours as usize);
+    match hours / 24 {
+        0 => format!("{h} h"),
+        1 => tf!("{h} h (1 dia)", "{h} h (1 day)"),
+        d => tf!("{h} h ({} dias)", "{h} h ({} days)", format::thousands(d as usize)),
+    }
+}
+
+/// "GPU" com uma placa; "GPU 0", "GPU 1"… com várias.
+fn gpu_title(snap: &Snapshot, card: &str) -> String {
+    if snap.gpus.len() <= 1 {
+        return "GPU".into();
+    }
+    let i = snap.gpus.iter().position(|g| g.card == card).unwrap_or(0);
+    format!("GPU {i}")
+}
+
 #[cfg(test)]
 mod grid_tests {
     #[test]
@@ -911,3 +989,4 @@ mod grid_tests {
         assert_eq!((c(2), c(4), c(6), c(8), c(12), c(16), c(32)), (2, 2, 3, 4, 4, 4, 8));
     }
 }
+

@@ -5,6 +5,7 @@
 pub mod apps;
 pub mod cpu;
 pub mod disk;
+pub mod gpu;
 pub mod net;
 pub mod process;
 pub mod swap;
@@ -88,6 +89,7 @@ pub struct Snapshot {
     pub uptime: Option<Duration>,
     pub thread_count: u64,
     pub temps: Vec<temp::Chip>,
+    pub gpus: Vec<gpu::GpuSample>,
     pub swap: swap::SwapInfo,
 }
 
@@ -118,6 +120,7 @@ pub struct Sampler {
     prev_stat: Option<Stat>,
     prev_disks: HashMap<String, DiskCounters>,
     prev_nets: HashMap<String, (u64, u64)>,
+    gpu: gpu::GpuState,
     last: Option<Instant>,
     devices: Vec<BlockDevice>,
     ifaces: Vec<NetInterface>,
@@ -147,6 +150,7 @@ impl Sampler {
             prev_stat: None,
             prev_disks: HashMap::new(),
             prev_nets: HashMap::new(),
+            gpu: gpu::GpuState::default(),
             last: None,
             devices: Vec::new(),
             ifaces: Vec::new(),
@@ -337,6 +341,7 @@ impl Sampler {
             uptime: crate::system::uptime(&self.host),
             thread_count,
             temps: temp::read(&self.host),
+            gpus: self.gpu.read(&self.host),
             swap: swap::read(&self.host),
         }
     }
