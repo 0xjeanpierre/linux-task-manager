@@ -17,7 +17,66 @@ Gerenciador de tarefas e painel de controle para Linux, no espírito dos do Wind
 | **Inicialização** | Programas que abrem com a sessão: ativar, desativar, restaurar o padrão e remover. |
 | **Serviços** | Serviços do systemd (do sistema e do usuário): iniciar, parar, reiniciar e escolher a inicialização automática ou manual. |
 | **Programas** | O que está instalado (APT, Flatpak e locais), com a coluna **Veio com o sistema** e desinstalação em lote protegida. |
-| **Sistema** | Computador, hardware, data da instalação, discos e atalhos para as configurações. |
+| **Logs** | Journal, syslog e dmesg (-T), com últimos N, busca, nível e "Limpar" a partir de agora. |
+| **Sistema** | Computador, hardware, data da instalação e discos. |
+
+## Telas
+
+### Processos
+Processos agrupados em **Aplicativos**, **Segundo plano** e **Sistema**, com CPU, memória e disco ao vivo (as células esquentam de cor conforme o uso). Pesquise por nome, PID, usuário ou comando; clique com o botão direito para finalizar a tarefa (ou a árvore), forçar, pausar ou mudar a prioridade. Em **Colunas** você escolhe o que aparece.
+
+![Processos](docs/img/processes.png)
+
+### Desempenho
+Gráficos dos últimos 60 segundos para cada recurso. À esquerda, a lista com miniaturas ao vivo; à direita, o gráfico grande, os valores **Agora** e os **Detalhes** fixos.
+
+**CPU** — uso total; clique com o botão direito no gráfico para ver **por núcleo**.
+
+![Desempenho: CPU](docs/img/perf-cpu.png)
+
+**Memória** — uso da RAM com swap (tracejado), cache, zram e zswap.
+
+![Desempenho: Memória](docs/img/perf-mem.png)
+
+**Discos** — atividade, leitura e gravação de cada disco.
+
+![Desempenho: Disco](docs/img/perf-disk.png)
+
+**Rede** — recebimento (linha) e envio (tracejado) de cada interface.
+
+![Desempenho: Rede](docs/img/perf-net.png)
+
+**Temperatura** — um gráfico por dispositivo (CPU, SSD, placa), com cada sensor e a temperatura crítica.
+
+![Desempenho: Temperatura](docs/img/perf-temp.png)
+
+### Bandeja do sistema
+O ícone fica sempre na bandeja, com a miniatura ao vivo do último recurso que você abriu em Desempenho (sem nenhum, a temperatura; sem sensores, a CPU). Clique nele para mostrar a janela; o menu tem **Mostrar** e **Sair**. No menu ⋮, **Fechar para a bandeja** faz o X esconder a janela em vez de fechar o app. Minimizar (–) funciona normalmente, e **Ctrl+Q** sempre encerra.
+
+### Inicialização
+Programas que abrem com a sessão: ativar, desativar, restaurar o padrão e remover. Mostra o pacote de origem e se a entrada é do sistema ou sua.
+
+![Inicialização](docs/img/startup.png)
+
+### Serviços
+Serviços do systemd, do sistema e do usuário: iniciar, parar, reiniciar e escolher a inicialização automática ou manual. Os que falharam aparecem em vermelho.
+
+![Serviços](docs/img/services.png)
+
+### Logs
+Leia o **journal** do systemd, o **/var/log/syslog** ou o **dmesg** (sempre com hora legível, como `dmesg -T`). Filtre os **últimos N** registros, por **nível** e por texto. **Limpar** mostra só o que chegar a partir daquele segundo, sem apagar nada; **Mostrar tudo** desfaz.
+
+![Logs](docs/img/logs.png)
+
+### Programas
+Tudo o que está instalado (APT, Flatpak e locais), com versão, tamanho, data e a coluna **Veio com o sistema**. Marque vários para desinstalar em lote; pacotes essenciais ficam protegidos.
+
+![Programas](docs/img/programs.png)
+
+### Sistema
+Computador, sistema, kernel, hardware, memória, data da instalação e discos.
+
+![Sistema](docs/img/system.png)
 
 ## Documentação
 
