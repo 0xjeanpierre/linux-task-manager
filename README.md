@@ -4,11 +4,7 @@ Gerenciador de tarefas e painel de controle para Linux, no espírito dos do Wind
 
 ## Instalação
 
-Precisa de Ubuntu 24.04 / Linux Mint 22 ou mais novo (GTK 4.14 e libadwaita 1.5). O script pede a senha (sudo) para instalar. Para atualizar, rode o mesmo comando de novo; para remover, `sudo apt remove linux-task-manager`.
-
-### Opção 1: pacote pronto (recomendado)
-
-Baixa o `.deb` deste repositório, confere o SHA-256 e instala:
+Precisa de Ubuntu 24.04 / Linux Mint 22 ou mais novo (GTK 4.14 e libadwaita 1.5, `amd64`). O script baixa o `.deb` deste repositório, confere o SHA-256 e instala (pede a senha `sudo`). Para atualizar, rode o mesmo comando de novo; para remover, `sudo apt remove linux-task-manager`.
 
 ```bash
 curl -sS https://raw.githubusercontent.com/0xjeanpierre/linux-task-manager/main/setup.sh | bash
@@ -28,15 +24,7 @@ curl -sS https://raw.githubusercontent.com/0xjeanpierre/linux-task-manager/main/
 
 Para baixar e conferir à mão, baixe o arquivo pelo link da tabela e compare a saída de `sha256sum linux-task-manager_*.deb` (ou `md5sum` / `sha1sum`) com a tabela. Depois instale com `sudo apt install ./linux-task-manager_*.deb`.
 
-### Opção 2: compilar do código-fonte
-
-Instala as dependências de compilação e o Rust (se faltar), baixa o código, compila e instala:
-
-```bash
-curl -sS https://raw.githubusercontent.com/0xjeanpierre/linux-task-manager/main/setup.sh | bash -s -- --source
-```
-
-Ou, com o repositório clonado, veja [Compilar](#compilar).
+Para compilar manualmente a partir do código-fonte, siga a seção [Compilar](#compilar).
 
 | Página | O que faz |
 |---|---|
