@@ -1,4 +1,4 @@
-# Linux Task Manager
+# <img src="app/data/icons/scalable/apps/io.github.jpos.LinuxTaskManager.svg" alt="" width="38"> Linux Task Manager
 
 Gerenciador de tarefas e painel de controle para Linux, no espírito dos do Windows. É um app nativo (Rust + GTK 4 + libadwaita): sem servidor web e usando as bibliotecas que o sistema já tem.
 
