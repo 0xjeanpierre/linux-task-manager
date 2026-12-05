@@ -7,7 +7,7 @@ Como usar cada parte do app. Para instalar, veja o [README](../README.md).
 - **Barra lateral (esquerda):** escolhe a página. O botão de **três barras** no canto superior esquerdo esconde e mostra a lateral; o app lembra a escolha. Em janelas estreitas, a lateral abre por cima do conteúdo e fecha ao escolher uma página.
 - **Lâmpada:** alterna entre tema claro e escuro. O escuro é cinza ("DIM"), nunca preto.
 - **Menu ⋮:**
-  - **Velocidade de atualização:** Alta (0,5 s), Normal (1 s), Baixa (2 s) ou Pausada.
+  - **Velocidade de atualização:** Tempo real (0,1 s), Alta (0,5 s), Normal (1 s), Baixa (2 s) ou Pausada.
   - **Tema:** seguir o sistema, claro ou escuro.
   - **Sobre.**
 - **Colunas** (nas tabelas): marca quais colunas aparecem. Para mudar a largura, arraste a borda do título da coluna. As duas escolhas ficam salvas.

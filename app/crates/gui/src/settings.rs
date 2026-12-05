@@ -147,6 +147,9 @@ mod tests {
         assert!(!back.column_visible("processes", "pid", true));
         assert!(back.column_visible("processes", "cpu", true));
 
+        let rt = Settings { interval_ms: 100, ..Default::default() };
+        assert_eq!(Settings::parse(&toml::to_string_pretty(&rt).unwrap()).interval_ms, 100);
+
         // campos ausentes e desconhecidos: padrão
         let partial = Settings::parse("theme = \"light\"\nfuturo = 1\n");
         assert_eq!(partial.theme, Theme::Light);

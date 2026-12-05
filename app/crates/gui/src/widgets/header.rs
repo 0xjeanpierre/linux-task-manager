@@ -29,7 +29,13 @@ pub fn theme_button() -> gtk::Button {
 pub fn main_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let speed = gio::Menu::new();
-    for (label, ms) in [(t!("Alta (0,5 s)", "High (0.5 s)"), "500"), (t!("Normal (1 s)", "Normal (1 s)"), "1000"), (t!("Baixa (2 s)", "Low (2 s)"), "2000"), (t!("Pausada", "Paused"), "0")] {
+    for (label, ms) in [
+        (t!("Tempo real (0,1 s)", "Real time (0.1 s)"), "100"),
+        (t!("Alta (0,5 s)", "High (0.5 s)"), "500"),
+        (t!("Normal (1 s)", "Normal (1 s)"), "1000"),
+        (t!("Baixa (2 s)", "Low (2 s)"), "2000"),
+        (t!("Pausada", "Paused"), "0"),
+    ] {
         speed.append(Some(label), Some(&format!("win.interval::{ms}")));
     }
     menu.append_submenu(Some(t!("Velocidade de atualização", "Update speed")), &speed);
@@ -125,4 +131,32 @@ pub fn build(search: Option<&gtk::Widget>, start: &[&gtk::Widget], end: &[&gtk::
         row
     });
     Head { bar: header, tools }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn menu_velocidade_inclui_tempo_real() {
+        let menu = main_menu();
+        let speed = menu.item_link(0, gio::MENU_LINK_SUBMENU).expect("submenu de velocidade");
+        let items: Vec<(String, String)> = (0..speed.n_items())
+            .map(|i| {
+                let action = speed.item_attribute_value(i, "action", None).and_then(|v| v.get::<String>()).unwrap_or_default();
+                let target = speed.item_attribute_value(i, "target", None).and_then(|v| v.get::<String>()).unwrap_or_default();
+                (action, target)
+            })
+            .collect();
+        assert_eq!(
+            items,
+            vec![
+                ("win.interval".into(), "100".into()),
+                ("win.interval".into(), "500".into()),
+                ("win.interval".into(), "1000".into()),
+                ("win.interval".into(), "2000".into()),
+                ("win.interval".into(), "0".into()),
+            ]
+        );
+    }
 }

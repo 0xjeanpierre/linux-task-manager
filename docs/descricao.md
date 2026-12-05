@@ -85,7 +85,7 @@ O **core** não conhece o GTK. Por isso quase toda a lógica é testada com arqu
 
 ## Como a atualização funciona
 
-1. Uma **thread de amostragem** lê o `/proc` no intervalo escolhido (0,5 / 1 / 2 s ou pausado) e monta uma imagem completa: processos, CPU, memória, discos, rede, temperaturas e swap.
+1. Uma **thread de amostragem** lê o `/proc` no intervalo escolhido (0,1 / 0,5 / 1 / 2 s ou pausado) e monta uma imagem completa: processos, CPU, memória, discos, rede, temperaturas e swap.
 2. A imagem vai para a interface por um canal de tamanho 1. Se a interface estiver ocupada, a imagem antiga é descartada em vez de acumular.
 3. As páginas Processos e Desempenho só atualizam o modelo. As células se ligam às propriedades dos objetos das linhas e só são redesenhadas quando o valor muda.
 4. **Serviços** consulta o systemd a cada 3 s, e só enquanto a página está visível. A lista de arquivos de unit, que é mais cara, é relida a cada 10 consultas.

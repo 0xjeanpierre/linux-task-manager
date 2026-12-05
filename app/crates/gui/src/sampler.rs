@@ -44,7 +44,11 @@ pub fn spawn(interval_ms: u64) -> (Handle, async_channel::Receiver<Arc<Snapshot>
                     break; // janela fechada
                 }
                 // segunda amostra logo em seguida: a primeira não tem base para CPU%
-                let wait = if first { 300 } else { interval };
+                let wait = if first {
+                    if interval > 0 { interval.min(300) } else { 300 }
+                } else {
+                    interval
+                };
                 first = false;
                 let msg = if wait == 0 {
                     ctl_rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
