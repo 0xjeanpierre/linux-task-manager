@@ -1,5 +1,5 @@
-//! Barra de cabeçalho comum a todas as páginas: botão de tema (lâmpada) e
-//! menu principal no fim, mais os widgets próprios de cada página.
+//! Cabeçalhos: a barra do app (ícone, nome, tema e menu) e a barra de
+//! ferramentas de cada página (título, busca e botões).
 
 use adw::prelude::*;
 use gtk::gio;
@@ -56,13 +56,6 @@ pub fn main_menu() -> gio::Menu {
     menu
 }
 
-thread_local! {
-    /// Botões de três barras dos cabeçalhos das páginas: só aparecem no modo
-    /// estreito (lateral escondida); fora dele o botão fica na lateral.
-    static PAGE_TOGGLES: std::cell::RefCell<Vec<gtk::glib::WeakRef<gtk::ToggleButton>>> = Default::default();
-    static PAGE_TOGGLES_VISIBLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
 /// Botão de três barras (ação win.sidebar).
 pub fn sidebar_toggle() -> gtk::ToggleButton {
     gtk::ToggleButton::builder()
@@ -72,65 +65,63 @@ pub fn sidebar_toggle() -> gtk::ToggleButton {
         .build()
 }
 
-/// Mostra/esconde o botão de três barras dos cabeçalhos das páginas.
-pub fn set_page_toggles_visible(visible: bool) {
-    PAGE_TOGGLES_VISIBLE.with(|v| v.set(visible));
-    PAGE_TOGGLES.with(|list| {
-        list.borrow_mut().retain(|w| match w.upgrade() {
-            Some(b) => {
-                b.set_visible(visible);
-                true
-            }
-            None => false,
-        })
-    });
-}
-
-/// Cabeçalho de uma página: em cima só o título da página (vem da
-/// NavigationPage), o tema e o menu, como em Desempenho; a busca e os botões
-/// da página ficam numa barra logo abaixo (`tools`).
-pub struct Head {
-    pub bar: adw::HeaderBar,
-    pub tools: Option<gtk::Box>,
-}
-
-pub fn build(search: Option<&gtk::Widget>, start: &[&gtk::Widget], end: &[&gtk::Widget]) -> Head {
-    let header = adw::HeaderBar::new();
-    // três barras no cabeçalho da página: só no modo estreito
-    let sidebar = sidebar_toggle();
-    sidebar.set_visible(PAGE_TOGGLES_VISIBLE.with(|v| v.get()));
-    PAGE_TOGGLES.with(|l| l.borrow_mut().push(sidebar.downgrade()));
-    header.pack_start(&sidebar);
+/// Barra de cima da janela, em toda a largura (como no Gerenciador de
+/// Tarefas do Windows): ícone e nome do app à esquerda, tema e menu à
+/// direita. Devolve também o botão de três barras, que só aparece no modo
+/// estreito (lateral sobreposta); fora dele o botão fica na lateral. O ícone
+/// do app vem junto para a sonda de layout (alinhado com os da lateral).
+pub fn app_bar() -> (adw::HeaderBar, gtk::ToggleButton, gtk::Image) {
+    let bar = adw::HeaderBar::new();
+    bar.add_css_class("app-bar");
+    // sem título centralizado: o nome do app fica à esquerda
+    bar.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
+    let toggle = sidebar_toggle();
+    toggle.set_visible(false);
+    bar.pack_start(&toggle);
+    let brand = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    brand.add_css_class("app-brand");
+    let icon = gtk::Image::builder().icon_name(crate::APP_ID).pixel_size(16).build();
+    brand.append(&icon);
+    let name = gtk::Label::new(Some(crate::APP_NAME));
+    name.add_css_class("app-name");
+    brand.append(&name);
+    bar.pack_start(&brand);
     let menu = gtk::MenuButton::builder()
         .icon_name("view-more-symbolic")
         .menu_model(&main_menu())
         .tooltip_text(t!("Menu principal", "Main menu"))
         .primary(true)
         .build();
-    header.pack_end(&menu);
-    header.pack_end(&theme_button());
+    bar.pack_end(&menu);
+    bar.pack_end(&theme_button());
+    (bar, toggle, icon)
+}
 
-    let tools = (search.is_some() || !start.is_empty() || !end.is_empty()).then(|| {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        row.add_css_class("toolbar");
-        row.add_css_class("page-tools");
-        for w in start {
-            row.append(*w);
+/// Barra de ferramentas de uma página, logo abaixo da barra do app: o título
+/// da página (posto por `content_page`), depois a busca e os botões.
+pub struct Head {
+    pub tools: gtk::Box,
+}
+
+pub fn build(search: Option<&gtk::Widget>, start: &[&gtk::Widget], end: &[&gtk::Widget]) -> Head {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    row.add_css_class("toolbar");
+    row.add_css_class("page-tools");
+    for w in start {
+        row.append(*w);
+    }
+    match search {
+        Some(s) => {
+            s.set_hexpand(true);
+            row.append(s);
         }
-        match search {
-            Some(s) => {
-                s.set_hexpand(true);
-                row.append(s);
-            }
-            None => row.append(&gtk::Box::builder().hexpand(true).build()),
-        }
-        // `end` vem na ordem do pack_end (de fora para dentro)
-        for w in end.iter().rev() {
-            row.append(*w);
-        }
-        row
-    });
-    Head { bar: header, tools }
+        None => row.append(&gtk::Box::builder().hexpand(true).build()),
+    }
+    // `end` vem na ordem do pack_end (de fora para dentro)
+    for w in end.iter().rev() {
+        row.append(*w);
+    }
+    Head { tools: row }
 }
 
 #[cfg(test)]

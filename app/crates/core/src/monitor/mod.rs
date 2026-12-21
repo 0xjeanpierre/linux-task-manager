@@ -5,8 +5,10 @@
 pub mod apps;
 pub mod cpu;
 pub mod disk;
+pub mod fan;
 pub mod gpu;
 pub mod net;
+pub mod power;
 pub mod process;
 pub mod swap;
 pub mod temp;
@@ -74,7 +76,7 @@ pub struct NetSample {
     pub tx_bps: f64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     /// Tempo real desde a amostra anterior (zero na primeira).
     pub interval: Duration,
@@ -89,6 +91,10 @@ pub struct Snapshot {
     pub uptime: Option<Duration>,
     pub thread_count: u64,
     pub temps: Vec<temp::Chip>,
+    /// Ventoinhas que o kernel informa (vazio na maioria dos notebooks).
+    pub fans: Vec<fan::Fan>,
+    /// Consumo do processador (RAPL).
+    pub cpu_power: power::Power,
     pub gpus: Vec<gpu::GpuSample>,
     pub swap: swap::SwapInfo,
 }
@@ -121,6 +127,8 @@ pub struct Sampler {
     prev_disks: HashMap<String, DiskCounters>,
     prev_nets: HashMap<String, (u64, u64)>,
     gpu: gpu::GpuState,
+    power: power::PowerState,
+    fans: fan::FanState,
     last: Option<Instant>,
     devices: Vec<BlockDevice>,
     ifaces: Vec<NetInterface>,
@@ -151,6 +159,8 @@ impl Sampler {
             prev_disks: HashMap::new(),
             prev_nets: HashMap::new(),
             gpu: gpu::GpuState::default(),
+            power: power::PowerState::default(),
+            fans: fan::FanState::default(),
             last: None,
             devices: Vec::new(),
             ifaces: Vec::new(),
@@ -341,6 +351,8 @@ impl Sampler {
             uptime: crate::system::uptime(&self.host),
             thread_count,
             temps: temp::read(&self.host),
+            fans: self.fans.read(&self.host),
+            cpu_power: self.power.read(&self.host, Instant::now()),
             gpus: self.gpu.read(&self.host),
             swap: swap::read(&self.host),
         }

@@ -317,6 +317,7 @@ impl Inner {
         let entries = autostart::list(&HostRoot::system(), self.home.as_deref(), &locale, &desktops());
         let seen: HashSet<String> = entries.iter().map(|e| e.id.clone()).collect();
         let mut added = Vec::new();
+        let mut gone = false;
         {
             let mut rows = self.rows.borrow_mut();
             for e in entries {
@@ -332,12 +333,16 @@ impl Inner {
             }
             if rows.len() != seen.len() {
                 rows.retain(|k, _| seen.contains(k));
-                for pos in (0..self.store.n_items()).rev() {
-                    if let Some(r) = self.store.item(pos).and_downcast::<AutoRow>()
-                        && !seen.contains(&r.id())
-                    {
-                        self.store.remove(pos);
-                    }
+                gone = true;
+            }
+        }
+        // fora do borrow: remover do store avisa o rodapé, que lê `rows`
+        if gone {
+            for pos in (0..self.store.n_items()).rev() {
+                if let Some(r) = self.store.item(pos).and_downcast::<AutoRow>()
+                    && !seen.contains(&r.id())
+                {
+                    self.store.remove(pos);
                 }
             }
         }

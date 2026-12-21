@@ -1,0 +1,5 @@
+# Linux Task Manager: libera a leitura do consumo da CPU (RAPL, Intel e AMD)
+# para o grupo cpu-power. Desde 2020 o kernel só deixa root ler o contador de
+# energia (ataque Platypus, CVE-2020-8694); quem está no grupo vê o consumo em
+# watts em Desempenho → CPU.
+ACTION=="add", SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", RUN+="/usr/bin/chgrp cpu-power /sys%p/energy_uj", RUN+="/usr/bin/chmod g+r /sys%p/energy_uj"

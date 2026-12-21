@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use adw::prelude::*;
 use cp_core::HostRoot;
+use cp_core::monitor::power::{self, Access, Power};
 use cp_core::monitor::{Snapshot, cpu, disk, net};
 use cp_core::system::{self, CpuInfo};
 use gtk::{gdk, gio, pango};
@@ -110,6 +111,8 @@ struct Inner {
     addrs: RefCell<HashMap<String, Vec<IpAddr>>>,
     count: Cell<u64>,
     last: RefCell<Option<Arc<Snapshot>>>,
+    /// Por que o consumo da CPU não pode ser lido (calculado uma vez).
+    power_access: Cell<Option<Access>>,
 }
 
 fn label(class: &str) -> gtk::Label {
@@ -253,6 +256,7 @@ impl PerformancePage {
             addrs: RefCell::new(net::addresses()),
             count: Cell::new(0),
             last: RefCell::default(),
+            power_access: Cell::new(None),
         });
         inner.connect(Rc::downgrade(&inner));
         Self { inner }
@@ -455,11 +459,13 @@ impl Inner {
             }
             self.temps.replace(v);
         }
-        for (t, chip) in self.temps.borrow().iter().zip(&snap.temps) {
+        for (i, (t, chip)) in self.temps.borrow().iter().zip(&snap.temps).enumerate() {
             let now: Vec<f64> = chip.sensors.iter().map(|s| s.celsius).collect();
             t.hist.borrow_mut().push(&now);
             let crit = chip.crit.map(|c| tf!("  ·  crítica {}", "  ·  critical {}", celsius(c))).unwrap_or_default();
-            t.header.set_label(&format!("{}   {}{crit}", chip.title, celsius(chip.main)));
+            // a ventoinha junto do processador (a 1ª seção é a CPU)
+            let fan = snap.fans.first().filter(|_| i == 0).map(|f| tf!("  ·  ventoinha {}", "  ·  fan {}", rpm(f.rpm))).unwrap_or_default();
+            t.header.set_label(&format!("{}   {}{crit}{fan}", chip.title, celsius(chip.main)));
             for (l, s) in t.values.iter().zip(&chip.sensors) {
                 l.set_label(&celsius(s.celsius));
             }
@@ -530,7 +536,11 @@ impl Inner {
                     r.hist.borrow_mut().push(&[cpu]);
                     r.title.set_label("CPU");
                     let freq = snap.cpu.freq_mhz.map(|m| format!("  {}", format::ghz(m))).unwrap_or_default();
-                    r.detail.set_label(&format!("{}{freq}", format::percent(cpu)));
+                    let power = match snap.cpu_power {
+                        Power::Watts(w) => format!("\n{}", watts(w)),
+                        _ => String::new(),
+                    };
+                    r.detail.set_label(&format!("{}{freq}{power}", format::percent(cpu)));
                 }
                 Kind::Mem => {
                     let m = &snap.mem;
@@ -583,8 +593,7 @@ impl Inner {
                     let mains: Vec<f64> = snap.temps.iter().map(|c| c.main).collect();
                     r.hist.borrow_mut().push(&mains);
                     r.title.set_label(t!("Temperatura", "Temperature"));
-                    let top: Vec<String> = snap.temps.iter().take(2).map(|c| format!("{} {}", c.title, celsius(c.main))).collect();
-                    r.detail.set_label(&top.join("\n"));
+                    r.detail.set_label(&temp_summary(snap));
                 }
             }
             r.mini.redraw();
@@ -728,24 +737,28 @@ impl Inner {
         match kind {
             Kind::Cpu => {
                 let procs = snap.processes.iter().filter(|p| !p.kernel_thread).count();
-                (
-                    "CPU".into(),
-                    self.cpu_info.model.clone().unwrap_or_default(),
-                    t!("% de utilização", "% utilization"),
-                    "100%".into(),
-                    vec![
-                        (t!("Utilização", "Utilization"), format::percent(f64::from(snap.cpu.total))),
-                        (t!("Velocidade", "Speed"), snap.cpu.freq_mhz.map(format::ghz).unwrap_or_else(na)),
-                        (t!("Processos", "Processes"), procs.to_string()),
-                        (t!("Threads", "Threads"), snap.thread_count.to_string()),
-                        (t!("Tempo de atividade", "Up time"), snap.uptime.map(format::uptime).unwrap_or_else(na)),
-                    ],
-                    vec![
-                        (t!("Velocidade máxima:", "Maximum speed:"), self.max_mhz.map(format::ghz).unwrap_or_else(na)),
-                        (t!("Núcleos:", "Cores:"), self.cpu_info.physical.map(|n| n.to_string()).unwrap_or_else(na)),
-                        (t!("Processadores lógicos:", "Logical processors:"), self.cpu_info.logical.to_string()),
-                    ],
-                )
+                let mut live = vec![
+                    (t!("Utilização", "Utilization"), format::percent(f64::from(snap.cpu.total))),
+                    (t!("Velocidade", "Speed"), snap.cpu.freq_mhz.map(format::ghz).unwrap_or_else(na)),
+                ];
+                if snap.cpu_power != Power::Unsupported {
+                    let w = if let Power::Watts(w) = snap.cpu_power { watts(w) } else { na() };
+                    live.push((t!("Consumo", "Power"), w));
+                }
+                live.extend([
+                    (t!("Processos", "Processes"), procs.to_string()),
+                    (t!("Threads", "Threads"), snap.thread_count.to_string()),
+                    (t!("Tempo de atividade", "Up time"), snap.uptime.map(format::uptime).unwrap_or_else(na)),
+                ]);
+                let mut facts = vec![
+                    (t!("Velocidade máxima:", "Maximum speed:"), self.max_mhz.map(format::ghz).unwrap_or_else(na)),
+                    (t!("Núcleos:", "Cores:"), self.cpu_info.physical.map(|n| n.to_string()).unwrap_or_else(na)),
+                    (t!("Processadores lógicos:", "Logical processors:"), self.cpu_info.logical.to_string()),
+                ];
+                if snap.cpu_power == Power::Denied {
+                    facts.push((t!("Consumo:", "Power:"), power_hint(self.power_access())));
+                }
+                ("CPU".into(), self.cpu_info.model.clone().unwrap_or_default(), t!("% de utilização", "% utilization"), "100%".into(), live, facts)
             }
             Kind::Mem => {
                 let m = &snap.mem;
@@ -899,14 +912,71 @@ impl Inner {
                     0 | 1 => "°C".to_string(),
                     _ => t!("°C por dispositivo", "°C per device").to_string(),
                 };
-                // o título de cada seção já mostra a temperatura: sem números repetidos
-                let live: Vec<(&'static str, String)> = Vec::new();
+                // o título de cada seção já mostra a temperatura: sem números
+                // repetidos; o cartão "Agora" fica com as ventoinhas
+                let live: Vec<(&'static str, String)> = snap.fans.iter().map(|f| (intern(&fan_caption(f, &snap.fans)), rpm(f.rpm))).collect();
                 // cada sensor já aparece na legenda da sua seção
                 let facts = Vec::new();
                 (t!("Temperatura", "Temperature").into(), t!("Sensores do kernel (hwmon)", "Kernel sensors (hwmon)").into(), intern(&legend), "100 °C".into(), live, facts)
             }
         }
     }
+}
+
+impl Inner {
+    fn power_access(&self) -> Access {
+        if let Some(a) = self.power_access.get() {
+            return a;
+        }
+        let user = std::env::var("USER").unwrap_or_default();
+        let a = power::access(&HostRoot::system(), &user);
+        self.power_access.set(Some(a));
+        a
+    }
+}
+
+/// Valor do "Consumo:" sem permissão: 1ª linha no cartão, o resto na dica.
+fn power_hint(a: Access) -> String {
+    let g = power::GROUP;
+    match a {
+        Access::Relogin => tf!(
+            "saia e entre na sessão\nVocê já está no grupo {g}: a leitura do consumo vale a partir da próxima sessão.",
+            "log out and back in\nYou are already in the {g} group: power readings work from the next session on."
+        ),
+        Access::NotMember => tf!(
+            "sem permissão\nEntre no grupo {g} (sudo adduser $USER {g}) e depois saia e entre na sessão.",
+            "no permission\nJoin the {g} group (sudo adduser $USER {g}), then log out and back in."
+        ),
+        Access::NoGroup => tf!(
+            "sem permissão\nO kernel só deixa root ler o contador de energia (RAPL). O pacote .deb libera a leitura para o grupo {g}.",
+            "no permission\nThe kernel only lets root read the energy counter (RAPL). The .deb package allows the {g} group to read it."
+        ),
+    }
+}
+
+fn watts(w: f64) -> String {
+    format!("{} W", format::decimal(w, 1))
+}
+
+fn rpm(v: u32) -> String {
+    format!("{} RPM", format::thousands(v as usize))
+}
+
+/// Nome da ventoinha no cartão; com rótulos repetidos entre chips, o chip junto.
+fn fan_caption(f: &cp_core::monitor::fan::Fan, all: &[cp_core::monitor::fan::Fan]) -> String {
+    if all.iter().filter(|o| o.label == f.label).count() > 1 { format!("{} ({})", f.label, f.chip) } else { f.label.clone() }
+}
+
+/// Texto da Temperatura na lista: dois chips, com a ventoinha ao lado da CPU.
+fn temp_summary(snap: &Snapshot) -> String {
+    let fan = snap.fans.first().map(|f| format!(" · {}", rpm(f.rpm))).unwrap_or_default();
+    snap.temps
+        .iter()
+        .take(2)
+        .enumerate()
+        .map(|(i, c)| format!("{} {}{}", c.title, celsius(c.main), if i == 0 { fan.as_str() } else { "" }))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn celsius(v: f64) -> String {
@@ -990,3 +1060,66 @@ mod grid_tests {
     }
 }
 
+
+#[cfg(test)]
+mod kind_tests {
+    use super::Kind;
+    use crate::widgets::chart::KINDS;
+
+    /// Toda classe de cor usada pela página precisa estar em `KINDS`: antes a
+    /// "gpu" ficava de fora, não era removida e pintava os outros recursos.
+    #[test]
+    fn classes_de_cor_conhecidas() {
+        let all = [
+            Kind::Cpu,
+            Kind::Mem,
+            Kind::Disk(String::new()),
+            Kind::Net(String::new()),
+            Kind::Gpu(String::new()),
+            Kind::Temp(0),
+        ];
+        for k in all {
+            assert!(KINDS.contains(&k.css()), "{k:?} usa classe fora de KINDS");
+        }
+    }
+}
+
+#[cfg(test)]
+mod fan_power_tests {
+    use super::*;
+    use cp_core::monitor::fan::Fan;
+    use cp_core::monitor::temp::Chip;
+
+    fn chip(title: &str, main: f64) -> Chip {
+        Chip { name: String::new(), title: title.into(), main, crit: None, sensors: Vec::new() }
+    }
+
+    fn fan(chip: &str, label: &str, rpm: u32) -> Fan {
+        Fan { id: format!("{chip}{label}"), chip: chip.into(), label: label.into(), rpm }
+    }
+
+    #[test]
+    fn ventoinha_ao_lado_da_temperatura_da_cpu() {
+        let mut snap = Snapshot { temps: vec![chip("CPU", 52.0), chip("SSD NVMe", 35.0), chip("Wi-Fi", 40.0)], ..Default::default() };
+        assert_eq!(temp_summary(&snap), "CPU 52 °C\nSSD NVMe 35 °C");
+        snap.fans = vec![fan("Notebook", "Ventoinha 1", 2300)];
+        assert_eq!(temp_summary(&snap), "CPU 52 °C · 2.300 RPM\nSSD NVMe 35 °C");
+    }
+
+    #[test]
+    fn nomes_das_ventoinhas_e_unidades() {
+        let a = [fan("Placa-mãe", "Ventoinha 1", 800), fan("Notebook", "Ventoinha 1", 2000), fan("Placa-mãe", "CPU Fan", 900)];
+        assert_eq!(fan_caption(&a[0], &a), "Ventoinha 1 (Placa-mãe)");
+        assert_eq!(fan_caption(&a[2], &a), "CPU Fan");
+        assert_eq!(watts(4.26), "4,3 W");
+        assert_eq!(rpm(0), "0 RPM");
+    }
+
+    #[test]
+    fn dica_do_consumo_sem_permissao() {
+        // 1ª linha no cartão, o resto (como resolver) na dica
+        assert_eq!(power_hint(Access::Relogin).lines().next(), Some("saia e entre na sessão"));
+        assert!(power_hint(Access::NotMember).contains("sudo adduser $USER cpu-power"));
+        assert!(power_hint(Access::NoGroup).starts_with("sem permissão\n"));
+    }
+}

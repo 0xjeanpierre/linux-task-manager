@@ -7,6 +7,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gio, glib};
 
+use crate::pages::connections::ConnectionsPage;
 use crate::pages::logs::LogsPage;
 use crate::pages::performance::PerformancePage;
 use crate::pages::processes::ProcessesPage;
@@ -112,14 +113,21 @@ fn install_actions(ctx: &Rc<Ctx>) {
     window.add_action(&action);
 }
 
-/// Linha da lateral; devolve também o texto, escondido no modo só ícones.
-fn sidebar_row(page: &dyn Page) -> (gtk::ListBoxRow, gtk::Box, gtk::Label) {
-    let content = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    content.append(&gtk::Image::from_icon_name(page.icon()));
-    let label = gtk::Label::builder().label(page.title()).xalign(0.0).build();
+/// Linha da lateral: traço de seleção, ícone e texto (escondido no modo só
+/// ícones). O ícone fica sempre na mesma coluna, recolhida ou não.
+fn sidebar_row(icon: &str, title: &str) -> (gtk::ListBoxRow, gtk::Image, gtk::Label) {
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    let pill = gtk::Box::builder().valign(gtk::Align::Center).build();
+    pill.add_css_class("nav-pill");
+    content.append(&pill);
+    let image = gtk::Image::from_icon_name(icon);
+    image.add_css_class("nav-icon");
+    content.append(&image);
+    let label = gtk::Label::builder().label(title).xalign(0.0).build();
+    label.add_css_class("nav-label");
     content.append(&label);
-    let row = gtk::ListBoxRow::builder().child(&content).tooltip_text(page.title()).build();
-    (row, content, label)
+    let row = gtk::ListBoxRow::builder().child(&content).tooltip_text(title).build();
+    (row, image, label)
 }
 
 /// Largura da lateral recolhida (só ícones).
@@ -170,62 +178,56 @@ pub fn activate(app: &adw::Application) {
         Rc::new(StartupPage::new(ctx.clone())),
         Rc::new(ServicesPage::new(ctx.clone())),
         Rc::new(LogsPage::new(ctx.clone())),
+        Rc::new(ConnectionsPage::new(ctx.clone())),
         Rc::new(ProgramsPage::new(ctx.clone())),
         Rc::new(SystemPage::new(ctx.clone())),
     ];
 
-    // Barra lateral
+    // Barra lateral (como no Gerenciador de Tarefas do Windows): o botão de
+    // três barras é a primeira linha, na mesma coluna dos ícones das páginas.
+    let burger = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
+    burger.add_css_class("navigation-sidebar");
+    burger.add_css_class("nav-burger");
+    let (burger_row, burger_icon, burger_label) = sidebar_row("open-menu-symbolic", t!("Recolher/expandir a barra lateral", "Collapse/expand the sidebar"));
+    burger_label.set_visible(false);
+    burger.append(&burger_row);
+    burger.connect_row_activated(|l, _| {
+        let _ = WidgetExt::activate_action(l, "win.sidebar", None);
+    });
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::Browse).build();
     list.add_css_class("navigation-sidebar");
-    let mut row_parts = Vec::new();
+    let mut labels = Vec::new();
+    let mut page_icons = Vec::new();
     for p in &pages {
-        let (row, content, label) = sidebar_row(p.as_ref());
+        let (row, icon, label) = sidebar_row(p.icon(), p.title());
         list.append(&row);
-        row_parts.push((content, label));
+        labels.push(label);
+        page_icons.push(icon);
     }
-    // lateral recolhida = faixa só com ícones (fora do modo estreito)
-    let rail = Rc::new(Cell::new(false));
-    let r = rail.clone();
+    // "Painel de controle" começa em Programas: uma linha separa os grupos
+    // (sem títulos, para os ícones não mudarem de altura ao expandir)
+    let control_panel = pages.iter().position(|p| p.id() == "programs").unwrap_or(pages.len()) as i32;
     list.set_header_func(move |row, _| {
-        if r.get() {
-            // grupos viram um separador entre os ícones
-            let sep = (row.index() == 5).then(|| gtk::Separator::new(gtk::Orientation::Horizontal));
-            if let Some(s) = &sep {
-                s.set_margin_top(6);
-                s.set_margin_bottom(6);
-            }
-            row.set_header(sep.as_ref());
-            return;
+        let sep = (row.index() == control_panel).then(|| gtk::Separator::new(gtk::Orientation::Horizontal));
+        if let Some(s) = &sep {
+            s.add_css_class("nav-separator");
         }
-        let title = match row.index() {
-            0 => Some(t!("Gerenciador de tarefas", "Task manager")),
-            5 => Some(t!("Painel de controle", "Control panel")),
-            _ => None,
-        };
-        row.set_header(
-            title
-                .map(|t| {
-                    let l = gtk::Label::builder().label(t).xalign(0.0).build();
-                    l.add_css_class("sidebar-group");
-                    l
-                })
-                .as_ref(),
-        );
+        row.set_header(sep.as_ref());
     });
-    let sidebar_view = adw::ToolbarView::new();
-    let sidebar_header = adw::HeaderBar::new();
-    // três barras na lateral (no modo estreito ficam no cabeçalho da página)
-    let start_toggle = crate::widgets::header::sidebar_toggle();
-    sidebar_header.pack_start(&start_toggle);
-    // só ícones: o botão vai para o centro, alinhado com os ícones
-    let rail_toggle = crate::widgets::header::sidebar_toggle();
-    sidebar_view.add_top_bar(&sidebar_header);
-    sidebar_view.set_content(Some(&gtk::ScrolledWindow::builder().child(&list).hscrollbar_policy(gtk::PolicyType::Never).build()));
+    let sidebar_view = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    sidebar_view.append(&burger);
+    sidebar_view.append(&gtk::ScrolledWindow::builder().child(&list).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build());
     sidebar_view.set_width_request(200);
+    // barra do app, em toda a largura (o ☰ dela só aparece no modo estreito)
+    let (app_bar, bar_toggle, app_icon) = crate::widgets::header::app_bar();
 
     // As páginas ficam numa NavigationView (são NavigationPage); a lateral
     // é recolhível pelo botão de três barras.
     let content = adw::NavigationView::new();
+    // painel branco com o canto de cima arredondado, encaixado no "L" cinza
+    // formado pela barra do app e pela lateral
+    content.add_css_class("app-content");
+    content.set_overflow(gtk::Overflow::Hidden);
     content.add(&pages[0].nav());
     let split = adw::OverlaySplitView::builder()
         .sidebar(&sidebar_view)
@@ -234,6 +236,7 @@ pub fn activate(app: &adw::Application) {
         .max_sidebar_width(240.0)
         .show_sidebar(true)
         .build();
+    split.add_css_class("app-split");
 
     // Botão de três barras (win.sidebar, bool): na janela larga alterna
     // lateral completa ↔ só ícones (salvo); na estreita mostra/esconde a
@@ -241,12 +244,9 @@ pub fn activate(app: &adw::Application) {
     let expanded = Rc::new(Cell::new(ctx.settings.borrow().sidebar));
     let action = gio::SimpleAction::new_stateful("sidebar", None, &expanded.get().to_variant());
     let apply: Rc<dyn Fn()> = {
-        let (split, view, header, list, rail, expanded, action, win, content) = (
+        let (split, view, expanded, action, win, content) = (
             split.clone(),
             sidebar_view.clone(),
-            sidebar_header.clone(),
-            list.clone(),
-            rail.clone(),
             expanded.clone(),
             action.clone(),
             window.clone(),
@@ -260,19 +260,14 @@ pub fn activate(app: &adw::Application) {
             let width = if win.width() > 0 { win.width() } else { win.default_width() };
             let fits = width >= page_min + FULL_WIDTH;
             let is_rail = !narrow && (!expanded.get() || !fits);
-            rail.set(is_rail);
-            for (content, label) in &row_parts {
+            for label in &labels {
                 label.set_visible(!is_rail);
-                content.set_halign(if is_rail { gtk::Align::Center } else { gtk::Align::Fill });
             }
-            start_toggle.set_visible(!is_rail);
-            header.set_title_widget(if is_rail { Some(&rail_toggle) } else { None });
-            crate::widgets::header::set_page_toggles_visible(narrow);
+            bar_toggle.set_visible(narrow);
             let (min, max) = if is_rail { (RAIL_WIDTH, RAIL_WIDTH) } else { (FULL_WIDTH, 240) };
             view.set_width_request(min);
             split.set_min_sidebar_width(f64::from(min));
             split.set_max_sidebar_width(f64::from(max));
-            list.invalidate_headers();
             if !narrow {
                 split.set_show_sidebar(true);
             }
@@ -307,14 +302,21 @@ pub fn activate(app: &adw::Application) {
     // Testes (tests/layout.sh): imprime largura da página vs. mínima dela
     if std::env::var_os("CONTROL_PANEL_LAYOUT_CHECK").is_some() {
         let (c, w, s) = (content.clone(), window.clone(), split.clone());
+        let icons = [app_icon.clone(), burger_icon.clone(), page_icons[0].clone()];
         glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
             let (min, _, _, _) = c.measure(gtk::Orientation::Horizontal, -1);
+            // centro (x) do ícone do app, do ☰ e do 1º ícone de página
+            let centers: Vec<String> = icons
+                .iter()
+                .map(|i| i.compute_bounds(&w).map_or(-1, |b| (b.x() + b.width() / 2.0).round() as i32).to_string())
+                .collect();
             println!(
-                "layout content={} min={} window={} sidebar={}",
+                "layout content={} min={} window={} sidebar={} icons={}",
                 c.width(),
                 min,
                 w.width(),
-                if s.is_collapsed() { "overlay" } else if s.min_sidebar_width() <= f64::from(RAIL_WIDTH) { "rail" } else { "full" }
+                if s.is_collapsed() { "overlay" } else if s.min_sidebar_width() <= f64::from(RAIL_WIDTH) { "rail" } else { "full" },
+                centers.join(",")
             );
         });
     }
@@ -353,7 +355,10 @@ pub fn activate(app: &adw::Application) {
     let index = pages.iter().position(|p| p.id() == start).unwrap_or(0);
     list.select_row(list.row_at_index(index as i32).as_ref());
 
-    toasts.set_child(Some(&split));
+    let outer = adw::ToolbarView::new();
+    outer.add_top_bar(&app_bar);
+    outer.set_content(Some(&split));
+    toasts.set_child(Some(&outer));
     window.set_content(Some(&toasts));
     let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
         adw::BreakpointConditionLengthType::MaxWidth,

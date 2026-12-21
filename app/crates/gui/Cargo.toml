@@ -32,8 +32,9 @@ section = "admin"
 priority = "optional"
 extended-description = """\
 Gerenciador de tarefas e painel de controle para Linux, nativo (GTK 4 + libadwaita): \
-processos agrupados por aplicativo, gráficos de desempenho, programas da inicialização, \
-serviços do systemd, programas instalados (APT, Flatpak e locais) com desinstalação \
+processos agrupados por aplicativo, gráficos de desempenho (com consumo da CPU em watts \
+e rotação das ventoinhas, quando o hardware informa), programas da inicialização, \
+serviços do systemd, conexões de rede (como o netstat), logs, programas instalados (APT, Flatpak e locais) com desinstalação \
 protegida e informações do sistema."""
 # $auto: libgtk-4-1, libadwaita-1-0 e libc pelo dpkg-shlibdeps
 depends = "$auto, pkexec"
@@ -50,4 +51,7 @@ assets = [
     ["../../data/io.github.jpos.LinuxTaskManager.metainfo.xml", "usr/share/metainfo/", "644"],
     ["../../data/icons/scalable/apps/io.github.jpos.LinuxTaskManager.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
     ["../../data/io.github.jpos.LinuxTaskManager.policy", "usr/share/polkit-1/actions/", "644"],
+    # consumo da CPU (RAPL) legível pelo grupo cpu-power, criado no postinst
+    ["../../data/70-linux-task-manager-rapl.rules", "usr/lib/udev/rules.d/", "644"],
 ]
+maintainer-scripts = "../../data/deb/"

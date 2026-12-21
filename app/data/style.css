@@ -20,7 +20,7 @@ columnview.data-table .mono { font-family: monospace; font-size: 0.92em; }
 .heat-1, .heat-2, .heat-3, .heat-4 { border-radius: 3px; padding: 0 4px; }
 
 /* Gráficos: a cor vem da propriedade color do widget */
-.chart { color: @accent_color; }
+.chart { color: #62a0ea; } /* CPU: azul claro (mais claro que a GPU) */
 .chart.mem { color: #9141ac; }
 .chart.disk { color: #26a269; }
 .chart.net { color: #e66100; }
@@ -40,8 +40,28 @@ columnview.data-table .mono { font-family: monospace; font-size: 0.92em; }
 .perf-list .resource-title { font-weight: bold; font-size: 1.08em; }
 .perf-list .resource-detail { font-size: 0.92em; opacity: 0.75; }
 
-/* Barra lateral */
-.sidebar-group { font-size: 0.8em; font-weight: bold; opacity: 0.55; padding: 12px 12px 4px 12px; }
+/* Janela no estilo do Gerenciador de Tarefas do Windows: barra do app e
+   lateral formam um "L" cinza; o conteúdo é um painel com o canto arredondado */
+headerbar.app-bar { background-color: @sidebar_bg_color; box-shadow: none; }
+headerbar.app-bar:backdrop { background-color: @sidebar_backdrop_color; }
+.app-split:backdrop { background-color: @sidebar_backdrop_color; }
+.app-brand { margin-left: 14px; }
+.app-name { font-weight: bold; }
+.app-split { background-color: @sidebar_bg_color; }
+.app-split > .sidebar-pane { box-shadow: none; border: none; }
+.app-content { background-color: @window_bg_color; border-top-left-radius: 12px;
+               border-top: 1px solid @borders; border-left: 1px solid @borders; }
+.page-title { font-weight: bold; font-size: 1.1em; margin: 0 8px 0 6px; }
+
+/* Barra lateral: ícones numa coluna fixa (recolhida ou não) e um traço na
+   cor de destaque marcando a página aberta */
+.navigation-sidebar row { padding-left: 2px; min-height: 36px; }
+.nav-burger { padding-bottom: 0; }
+.nav-pill { min-width: 3px; min-height: 16px; border-radius: 2px; margin-right: 9px; }
+.navigation-sidebar row:selected .nav-pill { background-color: @accent_bg_color; }
+.navigation-sidebar row:selected .nav-label { font-weight: bold; }
+.nav-icon { margin-right: 14px; }
+.nav-separator { margin: 6px 12px; }
 
 /* Avisos de proteção */
 .protected-list { color: @error_color; }

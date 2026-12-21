@@ -1,0 +1,21 @@
+#!/bin/sh
+# Grupo cpu-power: pode ler o consumo da CPU (regra do udev
+# 70-linux-task-manager-rapl.rules). Quem instala (sudo ou pkexec) entra no
+# grupo; a permissão vale a partir da próxima sessão.
+set -e
+GROUP=cpu-power
+if [ "$1" = configure ]; then
+    getent group "$GROUP" >/dev/null || groupadd --system "$GROUP"
+    user="${SUDO_USER:-}"
+    if [ -z "$user" ] && [ -n "${PKEXEC_UID:-}" ]; then
+        user=$(getent passwd "$PKEXEC_UID" | cut -d: -f1)
+    fi
+    if [ -n "$user" ] && [ "$user" != root ]; then
+        usermod -a -G "$GROUP" "$user" || true
+    fi
+    if command -v udevadm >/dev/null 2>&1; then
+        udevadm control --reload-rules 2>/dev/null || true
+        udevadm trigger --subsystem-match=powercap --action=add 2>/dev/null || true
+    fi
+fi
+exit 0

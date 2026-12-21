@@ -29,11 +29,12 @@ Para compilar manualmente a partir do código-fonte, siga a seção [Compilar](#
 | Página | O que faz |
 |---|---|
 | **Processos** | Processos agrupados em Aplicativos / Segundo plano / Sistema, com CPU, memória, disco e threads. Finalizar tarefa (ou a árvore), forçar, pausar e mudar a prioridade. |
-| **Desempenho** | Gráficos de 60 s: CPU (total ou por núcleo), memória com swap e zram, cada disco (com SMART), cada rede, GPU e temperatura por dispositivo. |
+| **Desempenho** | Gráficos de 60 s: CPU (total ou por núcleo, com consumo em watts), memória com swap e zram, cada disco (com SMART), cada rede, GPU e temperatura por dispositivo (com a rotação das ventoinhas, quando o hardware informa). |
 | **Inicialização** | Programas que abrem com a sessão: ativar, desativar, restaurar o padrão e remover. |
 | **Serviços** | Serviços do systemd (do sistema e do usuário): iniciar, parar, reiniciar e escolher a inicialização automática ou manual. |
 | **Programas** | O que está instalado (APT, Flatpak e locais), com a coluna **Veio com o sistema** e desinstalação em lote protegida. |
 | **Logs** | Journal, syslog e dmesg (-T), com últimos N, busca, nível e "Limpar" a partir de agora. |
+| **Conexões** | Sockets TCP e UDP abertos, como o `netstat -tulpan`: filtros de protocolo, IPv4/IPv6 e estado, porta, serviço, PID e programa. |
 | **Sistema** | Computador, hardware, data da instalação e discos. |
 
 ## Telas
@@ -46,7 +47,7 @@ Processos agrupados em **Aplicativos**, **Segundo plano** e **Sistema**, com CPU
 ### Desempenho
 Gráficos dos últimos 60 segundos para cada recurso. À esquerda, a lista com miniaturas ao vivo; à direita, o gráfico grande, os valores **Agora** e os **Detalhes** fixos.
 
-**CPU** — uso total; clique com o botão direito no gráfico para ver **por núcleo**.
+**CPU** — uso total e consumo em watts (RAPL, Intel e AMD); clique com o botão direito no gráfico para ver **por núcleo**. O kernel só deixa root ler o contador de energia; o pacote libera a leitura para o grupo `cpu-power` e põe nele quem instalou, valendo a partir da próxima sessão (para outro usuário: `sudo adduser <usuário> cpu-power`).
 
 ![Desempenho: CPU](docs/img/perf-cpu.png)
 
@@ -66,7 +67,7 @@ Gráficos dos últimos 60 segundos para cada recurso. À esquerda, a lista com m
 
 ![Desempenho: GPU](docs/img/perf-gpu.png)
 
-**Temperatura** — um gráfico por dispositivo (CPU, SSD, placa), com cada sensor e a temperatura crítica.
+**Temperatura** — um gráfico por dispositivo (CPU, SSD, placa), com cada sensor e a temperatura crítica. A rotação das ventoinhas aparece junto da CPU quando o driver do notebook ou da placa-mãe a informa (ThinkPad, Dell, ASUS, Nuvoton, ITE…); em muitos notebooks o controlador da placa gira a ventoinha sem contar ao Linux, e aí ela não aparece.
 
 ![Desempenho: Temperatura](docs/img/perf-temp.png)
 
@@ -90,6 +91,9 @@ Serviços do systemd, do sistema e do usuário: iniciar, parar, reiniciar e esco
 Leia o **journal** do systemd, o **/var/log/syslog** ou o **dmesg** (sempre com hora legível, como `dmesg -T`). Filtre os **últimos N** registros, por **nível** e por texto. **Limpar** mostra só o que chegar a partir daquele segundo, sem apagar nada; **Mostrar tudo** desfaz.
 
 ![Logs](docs/img/logs.png)
+
+### Conexões
+As conexões TCP e UDP abertas, como no `netstat -tulpan`: protocolo, endereço e porta local e remota, nome do serviço (pelo `/etc/services`), estado, PID e programa. Filtre por **TCP/UDP**, **IPv4/IPv6** e **estado** (escutando, estabelecidas, TIME_WAIT…) ou pesquise. O botão direito copia os endereços ou a linha no formato do netstat. Sem root, o programa só aparece nas conexões dos seus processos, como no `netstat -p`.
 
 ### Programas
 Tudo o que está instalado (APT, Flatpak e locais), com versão, tamanho, data e a coluna **Veio com o sistema**. Marque vários para desinstalar em lote; pacotes essenciais ficam protegidos.

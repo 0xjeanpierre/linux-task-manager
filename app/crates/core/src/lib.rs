@@ -7,6 +7,7 @@
 #[macro_use]
 pub mod i18n;
 pub mod autostart;
+pub mod connections;
 pub mod debcontrol;
 pub mod host;
 pub mod inventory;

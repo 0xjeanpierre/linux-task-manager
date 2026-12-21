@@ -1,6 +1,6 @@
 //! Gráfico de linha/área em cairo, com histórico dos últimos 60 pontos.
-//! A cor vem da propriedade CSS `color` (classes .chart .cpu/.mem/.disk/.net),
-//! então acompanha o tema claro/escuro sem código extra.
+//! A cor vem da propriedade CSS `color` (classes .chart .cpu/.mem/.disk/.net/
+//! .gpu/.temp, ver [`KINDS`]), então acompanha o tema claro/escuro sem código extra.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -9,6 +9,10 @@ use std::rc::Rc;
 use gtk::prelude::*;
 
 pub const POINTS: usize = 60;
+
+/// Classes de cor do gráfico (uma por recurso, em `style.css`). `set_kind`
+/// tira todas antes de pôr a nova: uma que sobrasse venceria pela ordem do CSS.
+pub const KINDS: [&str; 6] = ["cpu", "mem", "disk", "net", "gpu", "temp"];
 
 #[derive(Debug, Default)]
 pub struct History {
@@ -94,7 +98,7 @@ impl Chart {
     }
 
     pub fn set_kind(&self, kind: &str) {
-        for k in ["cpu", "mem", "disk", "net", "temp"] {
+        for k in KINDS {
             self.area.remove_css_class(k);
         }
         self.area.add_css_class(kind);
@@ -196,5 +200,19 @@ mod tests {
         assert_eq!(h.series[0].len(), POINTS);
         let fixed = History::new(1, Some(100.0));
         assert_eq!(fixed.borrow().scale(), 100.0);
+    }
+
+    /// Toda classe `.chart.<x>` do CSS precisa estar em `KINDS`, senão
+    /// `set_kind` não a remove e a cor "gruda" ao trocar de recurso.
+    #[test]
+    fn kinds_cobre_o_css() {
+        let css = include_str!("../../../../data/style.css");
+        for part in css.split(".chart.").skip(1) {
+            let class: String = part.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+            if class == "mini" {
+                continue;
+            }
+            assert!(KINDS.contains(&class.as_str()), "classe .chart.{class} fora de KINDS");
+        }
     }
 }

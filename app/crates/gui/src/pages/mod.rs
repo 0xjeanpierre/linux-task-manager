@@ -24,6 +24,8 @@ macro_rules! set_cell {
 
 pub mod app_index;
 pub mod auto_row;
+pub mod conn_row;
+pub mod connections;
 pub mod logs;
 pub mod performance;
 pub mod proc_row;
@@ -76,10 +78,10 @@ pub trait Page {
 
 pub fn content_page(id: &str, title: &str, header: &crate::widgets::header::Head, body: &impl IsA<gtk::Widget>) -> adw::NavigationPage {
     let view = adw::ToolbarView::new();
-    view.add_top_bar(&header.bar);
-    if let Some(tools) = &header.tools {
-        view.add_top_bar(tools);
-    }
+    let label = gtk::Label::new(Some(title));
+    label.add_css_class("page-title");
+    header.tools.prepend(&label);
+    view.add_top_bar(&header.tools);
     view.set_content(Some(body));
     adw::NavigationPage::builder().title(title).tag(id).child(&view).build()
 }

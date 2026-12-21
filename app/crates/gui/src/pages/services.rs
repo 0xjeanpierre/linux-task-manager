@@ -424,9 +424,10 @@ impl Inner {
         };
         let mut changed_state = false;
         let mut added = Vec::new();
+        let seen: HashSet<String> = services.iter().map(|s| s.name.clone()).collect();
+        let mut gone = false;
         {
             let mut rows = self.rows.borrow_mut();
-            let seen: HashSet<String> = services.iter().map(|s| s.name.clone()).collect();
             for s in services {
                 match rows.get(&s.name) {
                     Some(r) => {
@@ -443,12 +444,16 @@ impl Inner {
             }
             if rows.len() != seen.len() {
                 rows.retain(|k, _| seen.contains(k));
-                for pos in (0..self.store.n_items()).rev() {
-                    if let Some(r) = self.store.item(pos).and_downcast::<SvcRow>()
-                        && !seen.contains(&r.unit())
-                    {
-                        self.store.remove(pos);
-                    }
+                gone = true;
+            }
+        }
+        // fora do borrow: remover do store avisa o rodapé, que lê `rows`
+        if gone {
+            for pos in (0..self.store.n_items()).rev() {
+                if let Some(r) = self.store.item(pos).and_downcast::<SvcRow>()
+                    && !seen.contains(&r.unit())
+                {
+                    self.store.remove(pos);
                 }
             }
         }

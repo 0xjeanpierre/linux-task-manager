@@ -33,7 +33,7 @@ const SIZE: usize = 32;
 
 fn color(kind: &str) -> (u8, u8, u8) {
     match kind {
-        "cpu" => (0x35, 0x84, 0xe4),
+        "cpu" => (0x62, 0xa0, 0xea),
         "mem" => (0x91, 0x41, 0xac),
         "disk" => (0x33, 0xd1, 0x7a),
         "net" => (0xff, 0x78, 0x00),
@@ -155,6 +155,8 @@ mod tests {
         assert_eq!(icon.data.len(), SIZE * SIZE * 4);
         // última coluna interna cheia até o topo (100%)
         let at = |x: usize, y: usize| &icon.data[(y * SIZE + x) * 4..][..4];
-        assert_eq!(at(SIZE - 2, 1), &[255, 0x35, 0x84, 0xe4]);
+        let (r, g, b) = color("cpu");
+        assert_eq!(at(SIZE - 2, 1), &[255, r, g, b]);
+        assert_eq!(color("cpu"), (0x62, 0xa0, 0xea), "CPU: azul claro, igual ao .chart do style.css");
     }
 }

@@ -3,7 +3,8 @@
 # ou só com ícones, a página recebe pelo menos a largura mínima dela (nada
 # é empurrado para fora da janela). O app informa as medidas com
 # CONTROL_PANEL_LAYOUT_CHECK=1. Também confere que a lateral abre completa
-# quando há espaço.
+# quando há espaço e que o ícone do app, o ☰ e os ícones das páginas ficam
+# numa coluna só, no mesmo lugar com a lateral recolhida ou expandida.
 # Uso: tests/layout.sh <binário>
 set -uo pipefail
 BIN=$(realpath "${1:?uso: $0 <binário>}")
@@ -19,10 +20,22 @@ check() { # página, lateral, largura
     XDG_CONFIG_HOME=$CFG CONTROL_PANEL_DEV=1 CONTROL_PANEL_LAYOUT_CHECK=1 CONTROL_PANEL_PAGE=$1 \
         timeout 4 "$BIN" 2>/dev/null | grep -m1 '^layout '
 }
-for page in processes performance startup services logs programs system; do
+for page in processes performance startup services logs connections programs system; do
     for width in 760 1000 1400; do
+        rail_x=
         for sb in false true; do
             line=$(check "$page" "$sb" "$width")
+            icons=$(sed -n 's/.*icons=\([0-9,-]*\).*/\1/p' <<<"$line")
+            IFS=, read -r app_x burger_x page_x <<<"$icons"
+            if [ -z "$page_x" ] || [ "$page_x" -lt 0 ]; then
+                echo "  FAIL $page ${width}px lateral=$sb: app não informou a posição dos ícones"; fail=1
+            elif [ $(( (app_x - page_x) ** 2 )) -gt 4 ] || [ $(( (burger_x - page_x) ** 2 )) -gt 4 ]; then
+                echo "  FAIL $page ${width}px lateral=$sb: ícones fora da coluna (app=$app_x ☰=$burger_x página=$page_x)"; fail=1
+            elif [ "$sb" = false ]; then
+                rail_x=$page_x
+            elif [ -n "$rail_x" ] && [ "$rail_x" != "$page_x" ]; then
+                echo "  FAIL $page ${width}px: ícone muda de lugar ao expandir ($rail_x → $page_x)"; fail=1
+            fi
             content=$(sed -n 's/.*content=\([0-9]*\).*/\1/p' <<<"$line")
             min=$(sed -n 's/.*min=\([0-9]*\).*/\1/p' <<<"$line")
             mode=$(sed -n 's/.*sidebar=\([a-z]*\).*/\1/p' <<<"$line")

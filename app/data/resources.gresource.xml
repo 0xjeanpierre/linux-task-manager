@@ -11,6 +11,7 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/cp-programs-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/cp-system-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/cp-logs-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/cp-connections-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/cp-bulb-on-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/apps/io.github.jpos.LinuxTaskManager.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/cp-bulb-off-symbolic.svg</file>
