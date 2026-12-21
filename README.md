@@ -17,9 +17,9 @@ curl -sS https://raw.githubusercontent.com/0xjeanpierre/linux-task-manager/main/
 
 | Hash | Valor |
 |---|---|
-| MD5 | `68df7aad8744b5e644de5573290d7379` |
-| SHA-1 | `f01ed0afcb7d535273916f9a716b6d133d91c510` |
-| SHA-256 | `cff602e523a70b80397a056cee13bb0c8ebdc5a2c9a8f05ae477359e998ba4cd` |
+| MD5 | `a8af7fda0f92d5e1533c1c7c62872377` |
+| SHA-1 | `e754492f4d652fc6edf2e658c4845ac23b787986` |
+| SHA-256 | `5e78707a04a7bca5b8820f688c3871a3fc63c70537805556cad5fd90e0a3040a` |
 <!-- deb:end -->
 
 Para baixar e conferir à mão, baixe o arquivo pelo link da tabela e compare a saída de `sha256sum linux-task-manager_*.deb` (ou `md5sum` / `sha1sum`) com a tabela. Depois instale com `sudo apt install ./linux-task-manager_*.deb`.
@@ -94,6 +94,8 @@ Leia o **journal** do systemd, o **/var/log/syslog** ou o **dmesg** (sempre com 
 
 ### Conexões
 As conexões TCP e UDP abertas, como no `netstat -tulpan`: protocolo, endereço e porta local e remota, nome do serviço (pelo `/etc/services`), estado, PID e programa. Filtre por **TCP/UDP**, **IPv4/IPv6** e **estado** (escutando, estabelecidas, TIME_WAIT…) ou pesquise. O botão direito copia os endereços ou a linha no formato do netstat. Sem root, o programa só aparece nas conexões dos seus processos, como no `netstat -p`.
+
+![Conexões](docs/img/connections.png)
 
 ### Programas
 Tudo o que está instalado (APT, Flatpak e locais), com versão, tamanho, data e a coluna **Veio com o sistema**. Marque vários para desinstalar em lote; pacotes essenciais ficam protegidos.

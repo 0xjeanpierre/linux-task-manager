@@ -2,8 +2,8 @@
 # Refaz as capturas do README (docs/img/) com o binário release, em pt-BR,
 # tema claro, janela 1200×760. Precisa de X11, wmctrl e ImageMagick.
 # Depois de rodar, OLHE cada imagem e embace dados pessoais (ver CLAUDE.md):
-#   perf-net.png  → IPv4/IPv6     convert perf-net.png  -region 185x42+995+691  -blur 0x8 +region -strip perf-net.png
-#   perf-disk.png → nº de série   convert perf-disk.png -region 125x20+1055+624 -blur 0x7 +region -strip perf-disk.png
+#   perf-net.png  → IPv4/IPv6     convert perf-net.png  -region 195x48+985+688  -blur 0x8 +region -strip perf-net.png
+#   perf-disk.png → nº de série   convert perf-disk.png -region 125x22+1052+623 -blur 0x7 +region -strip perf-disk.png
 set -uo pipefail
 export DISPLAY="${DISPLAY:-:0}"
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -21,8 +21,14 @@ start() {
     for _ in $(seq 40); do
         W=$(wmctrl -lp | awk -v p=$P '$3==p{print $1;exit}'); [ -n "$W" ] && break; sleep 0.2
     done
-    wmctrl -i -a "$W"; sleep 4
+    # posição fixa: sombra da janela inteira na tela (cliques em coordenadas da página)
+    wmctrl -i -r "$W" -e 0,100,80,-1,-1; wmctrl -i -a "$W"; sleep 4
+    ext=$(xprop -id "$W" _GTK_FRAME_EXTENTS 2>/dev/null | sed -n 's/.*= //p' | tr -d ' ')
+    IFS=, read -r EL _ ET _ <<<"${ext:-0,0,0,0}"
 }
+# clique em coordenadas da janela visível (sem a sombra)
+click() { python3 -I tests/lib/x11_click.py "$W" $(($1 + EL)) $(($2 + ET)) 2>/dev/null; }
+type_text() { for k in "$@"; do python3 -I tests/lib/x11_key.py "$k"; done; }
 shot() {
     local geom win_w win_h ext left right top bottom cw ch
     geom=$(xwininfo -id "$W")
@@ -80,16 +86,23 @@ for p in processes startup services programs system; do start $p; shot $p; stop;
 
 # Logs: busca neutra (o journal tem MACs, usuário, comandos sudo)
 start logs
-python3 -I tests/lib/x11_click.py "$W" 770 113 2>/dev/null; sleep 0.5
-for k in shift+s t a r t e d; do python3 -I tests/lib/x11_key.py $k; done
+click 800 70; sleep 0.5
+type_text shift+s t a r t e d
 sleep 2.5; shot logs; stop
 
+# Conexões: só endereços locais (127.0.0.x), sem o IP da rede
+start connections
+click 800 70; sleep 0.5
+type_text 1 2 7 period 0 period 0
+sleep 2.5; shot connections; stop
+
 # Desempenho: espera os gráficos encherem e clica em cada recurso da lista
-# (posições y da lista: CPU, Memória, Disco 0, Disco 1, Rede, GPU, Temperatura)
+# (centro y de cada item na janela 1200×760: CPU 117, Memória 188, Disco 0
+# 259, Disco 1 330, Rede 401, GPU 472, Temperatura 543)
 start performance; sleep 50
-for pair in "perf-cpu 135" "perf-mem 205" "perf-disk 276" "perf-net 418" "perf-gpu 489" "perf-temp 560"; do
+for pair in "perf-cpu 117" "perf-mem 188" "perf-disk 259" "perf-net 401" "perf-gpu 472" "perf-temp 543"; do
     set -- $pair
-    python3 -I tests/lib/x11_click.py "$W" 440 "$2" 2>/dev/null; sleep 1.5; shot "$1"
+    click 440 "$2"; sleep 1.5; shot "$1"
 done
 stop
 echo "Capturas em $OUT — confira e embace os dados pessoais antes do commit."

@@ -38,11 +38,12 @@ O usuário conversa em português do Brasil: responda em pt-BR.
 ## Privacidade nas capturas (o repositório é público)
 
 Antes de publicar capturas, olhe cada uma. Já foi preciso:
-- **Rede**: embaçar IPv4/IPv6 (`convert perf-net.png -region 210x44+985+693 -blur 0x8`).
-- **Disco**: embaçar o nº de série (`-region 140x22+1060+627 -blur 0x7`).
+- **Rede**: embaçar IPv4/IPv6 (`convert perf-net.png -region 195x48+985+688 -blur 0x8`).
+- **Disco**: embaçar o nº de série (`-region 125x22+1052+623 -blur 0x7`).
 - **Logs**: o journal tem MACs, usuário e comandos sudo — capture com a busca
   "Started" (só mensagens neutras do systemd).
-Os offsets valem para janela 1200×760 recortada (`-crop 1200x760+50+50`);
+- **Conexões**: a lista tem o IP da rede local — capture com a busca "127.0.0".
+Os offsets valem para a janela 1200×760 recortada sem a sombra;
 confira recortando a região depois. Roteiro: `.claude/scripts/screenshots.sh`.
 
 ## Comandos
